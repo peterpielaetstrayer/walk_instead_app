@@ -5,20 +5,16 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { HydrationGate } from "@/components/HydrationGate";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { PrimaryButton, TextLink } from "@/components/Buttons";
-import { OutcomeSelector, UsefulPauseSelector } from "@/components/Selectors";
+import { Rating } from "@/components/Selectors";
 import { Screen } from "@/components/ui";
 import { useWalkStore } from "@/lib/walk-store";
-import type { StateAfter, UsefulPause } from "@/lib/types";
+import { STATE_AFTER_LABELS, USEFUL_PAUSE_LABELS, type StateAfter, type UsefulPause } from "@/lib/types";
 
 export default function CheckInPage() {
-  return (
-    <HydrationGate>
-      <Suspense fallback={<p className="p-6 text-sm">Loading…</p>}>
-        <CheckInContent />
-      </Suspense>
-    </HydrationGate>
-  );
+  return <HydrationGate><Suspense fallback={null}><CheckInContent /></Suspense></HydrationGate>;
 }
+
+const question = "Did this pause give you more room to choose?";
 
 function CheckInContent() {
   const router = useRouter();
@@ -26,70 +22,39 @@ function CheckInContent() {
   const { getWalk, activeWalk, completeWalkCheckIn, endActiveWalkForCheckIn } = useWalkStore();
   const id = params.get("id") ?? activeWalk?.id;
   const walk = id ? getWalk(id) : undefined;
-
-  const [stateAfter, setStateAfter] = useState<StateAfter | undefined>(
-    () => walk?.stateAfter,
-  );
-  const [usefulPause, setUsefulPause] = useState<UsefulPause | undefined>(
-    () => walk?.usefulPause,
-  );
-
-  if (!id || !walk) {
-    return (
-      <Screen className="justify-center">
-        <h1 className="editorial-heading text-3xl">This walk could not be found.</h1>
-        <PrimaryButton className="mt-6" onClick={() => router.replace("/")}>
-          Return home
-        </PrimaryButton>
-      </Screen>
-    );
+  const [stateAfter, setStateAfter] = useState<StateAfter | undefined>(walk?.stateAfter);
+  const [choiceRoom, setChoiceRoom] = useState<UsefulPause | undefined>(walk?.choiceRoom);
+  if (!walk || walk.status === "abandoned") {
+    return <Screen className="justify-center">
+      <h1 className="editorial-heading step-heading">This pause is no longer available.</h1>
+      <PrimaryButton className="mt-6" onClick={() => router.replace("/")}>Return home</PrimaryButton>
+    </Screen>;
   }
-
-  const next = () => {
-    // Either feeling rating is optional; no false "positive" default.
-    completeWalkCheckIn(walk.id, { stateAfter, usefulPause, note: walk.note });
-    router.push(`/choice?id=${encodeURIComponent(walk.id)}`);
+  const next = (skip: boolean) => {
+    if (!skip) completeWalkCheckIn(walk.id, { stateAfter, choiceRoom });
+    else if (walk.status === "active") endActiveWalkForCheckIn(walk.id);
+    router.replace(`/choice?id=${encodeURIComponent(walk.id)}`);
   };
 
-  const skip = () => {
-    // A walk can be completed without an emotional rating or reflection.
-    endActiveWalkForCheckIn(walk.id);
-    router.push(`/choice?id=${encodeURIComponent(walk.id)}`);
-  };
-
-  return (
-    <>
-      <ScreenHeader backHref="/" trailing={<span className="w-11" aria-hidden />} />
-      <Screen className="pt-10">
-        <p className="text-[11px] font-semibold tracking-[0.17em] text-[var(--color-text-muted)]">
-          RETURN & NOTICE
-        </p>
-        <h1 className="editorial-heading mt-8 text-[clamp(2.45rem,9vw,3.2rem)] leading-[1.14]">
-          Notice what changed.
-        </h1>
-        <p className="mt-5 text-[16px] leading-relaxed text-[var(--color-text-secondary)]">
-          There&apos;s no right answer.
-        </p>
-        <div className="mt-10">
-          <OutcomeSelector value={stateAfter} onChange={setStateAfter} />
-        </div>
-
-        <details className="mt-8 text-sm text-[var(--color-text-secondary)]">
-          <summary className="min-h-11 cursor-pointer py-3 font-medium">
-            Was this a useful pause? (optional)
-          </summary>
-          <div className="mt-3">
-            <UsefulPauseSelector value={usefulPause} onChange={setUsefulPause} />
-          </div>
+  return <>
+    <ScreenHeader onClose={() => next(true)} trailing={<span className="w-11" aria-hidden />} />
+    <Screen className="checkin justify-evenly">
+      <div className="pt-3">
+        <p className="step-kicker">Optional check-in</p>
+        <h1 className="editorial-heading step-heading mt-4">{question}</h1>
+        <p className="step-copy mt-3">It’s okay if you feel exactly the same.</p>
+      </div>
+      <div className="py-6">
+        <Rating name="choice" label={question} value={choiceRoom} onChange={setChoiceRoom} labels={USEFUL_PAUSE_LABELS} />
+        <details className="mt-3">
+          <summary className="min-h-12 py-3 text-[var(--color-primary)] font-medium">How do you feel now?</summary>
+          <Rating name="feeling" label="How do you feel now?" value={stateAfter} onChange={setStateAfter} labels={STATE_AFTER_LABELS} />
         </details>
-
-        <div className="mt-auto pt-12 pb-4">
-          <PrimaryButton className="min-h-14" onClick={next}>Continue</PrimaryButton>
-          <div className="mt-3 flex justify-center">
-            <TextLink onClick={skip}>Skip check-in</TextLink>
-          </div>
-        </div>
-      </Screen>
-    </>
-  );
+      </div>
+      <div className="flex flex-col items-center gap-1">
+        <PrimaryButton className="min-h-14" onClick={() => next(false)}>Continue</PrimaryButton>
+        <TextLink onClick={() => next(true)}>Skip check-in</TextLink>
+      </div>
+    </Screen>
+  </>;
 }

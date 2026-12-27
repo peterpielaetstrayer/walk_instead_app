@@ -1,4 +1,5 @@
 export type WalkStatus = "active" | "completed" | "abandoned";
+export type WalkMode = "walk" | "still";
 
 export type WalkTrigger =
   | "craving"
@@ -29,6 +30,8 @@ export interface ImplementationIntention {
 
 export interface WalkEvent {
   id: string;
+  /** Existing v1 records without a mode were walks. */
+  mode?: WalkMode;
   startedAt: string;
   endedAt?: string;
   targetDurationSeconds: number;
@@ -39,6 +42,8 @@ export interface WalkEvent {
   customTrigger?: string;
   stateAfter?: StateAfter;
   usefulPause?: UsefulPause;
+  /** A separate question from the original usefulness rating. */
+  choiceRoom?: UsefulPause;
   note?: string;
   createdAt: string;
   updatedAt: string;

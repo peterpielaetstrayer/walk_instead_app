@@ -1,47 +1,29 @@
-"use client";
-
-import { useClock } from "@/lib/useClock";
 import { formatTimerDisplay } from "@/lib/format";
 import { getDisplaySeconds, getTimerProgress } from "@/lib/walk-logic";
 
-export function ProgressTimer({
-  startedAt,
-  targetDurationSeconds,
-}: {
+export function ProgressTimer({ startedAt, targetDurationSeconds, now }: {
   startedAt: string;
   targetDurationSeconds: number;
+  now: number;
 }) {
-  const now = useClock();
   const display = getDisplaySeconds(startedAt, targetDurationSeconds, now);
   const progress = getTimerProgress(startedAt, targetDurationSeconds, now);
   const seconds = formatTimerDisplay(display.seconds);
-  const remaining = display.mode !== "overtime";
-  const progressPercent = Math.round(progress * 100);
-
+  const label = display.mode !== "overtime" ? "remaining" : "elapsed";
   return (
-    <div className="w-full" aria-label="Walk timer">
-      <p className="editorial-heading text-center text-[clamp(4.5rem,20vw,6rem)] leading-none tabular-nums tracking-[-0.03em]" aria-hidden>
-        {seconds}
-      </p>
-      <p className="mt-3 text-center text-[13px] text-[var(--color-text-muted)]" aria-hidden>
-        {remaining ? "remaining" : "elapsed"}
-      </p>
-      <div
-        className="mt-8 h-[5px] w-full overflow-hidden rounded-full bg-[var(--color-border)]"
-        role="progressbar"
-        aria-label="Walk progress"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={progressPercent}
-      >
-        <div
-          className="h-full rounded-full bg-[var(--color-primary)] motion-reduce:transition-none transition-[width] duration-500"
-          style={{ width: `${progressPercent}%` }}
-        />
+    <div className="mx-auto max-w-[20rem]">
+      <div role="timer" aria-live="off" aria-atomic="true">
+        <p className={`timer-readout ${seconds.length > 5 ? "long" : ""}`}>{seconds}</p>
+        <p className="mt-2 text-sm text-[var(--color-text-muted)]">{label}</p>
       </div>
-      <p className="sr-only" aria-live="off">
-        {remaining ? `${seconds} remaining` : `${seconds} elapsed`}
-      </p>
+      <div role="progressbar" aria-label="Timer progress" aria-valuemin={0} aria-valuemax={100}
+        aria-valuenow={Math.floor(progress * 100)}
+        className="relative mx-3 mt-7 h-1.5 rounded-full bg-[var(--color-border)]">
+        <div className="relative h-full rounded-full bg-[var(--color-primary)] motion-safe:transition-[width] duration-500"
+          style={{ width: `${progress * 100}%` }}>
+          <span className="absolute top-1/2 right-0 size-4 translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[var(--color-primary)] bg-[#f6c36c]" />
+        </div>
+      </div>
     </div>
   );
 }

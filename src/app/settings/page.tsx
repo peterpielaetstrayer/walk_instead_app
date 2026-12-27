@@ -2,18 +2,24 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { ChevronDown, Download, LifeBuoy, Pencil, ShieldCheck, Trash2 } from "lucide-react";
 import { HydrationGate } from "@/components/HydrationGate";
-import { ScreenHeader } from "@/components/ScreenHeader";
+import { SectionNav } from "@/components/SectionNav";
+import { InstallPrompt } from "@/components/InstallPrompt";
 import { PrimaryButton, SecondaryButton } from "@/components/Buttons";
 import { ConfirmationDialog } from "@/components/Dialog";
-import { Card, Screen } from "@/components/ui";
+import { Screen } from "@/components/ui";
 import { DURATION_PRESETS_SECONDS, INTENTION_PRESETS, type IntentionPreset } from "@/lib/types";
-import { buildIntentionStatement } from "@/lib/walk-logic";
 import { useWalkStore } from "@/lib/walk-store";
+
+const field =
+  "mt-2 min-h-12 w-full rounded-[var(--radius-md)] border border-[var(--color-control-border)] bg-[var(--color-surface)] p-3 text-base text-[var(--color-text)]";
+const paragraph = "text-[15px] leading-relaxed text-[var(--color-text-secondary)]";
 
 export default function SettingsPage() {
   return (
     <HydrationGate>
+      <SectionNav page="settings" />
       <SettingsContent />
     </HydrationGate>
   );
@@ -22,185 +28,198 @@ export default function SettingsPage() {
 function SettingsContent() {
   const router = useRouter();
   const { data, updateSettings, exportJson, deleteAllData } = useWalkStore();
-  const intention = data.settings.implementationIntention;
+  const { defaultDurationSeconds, implementationIntention: intention } = data.settings;
   const [editing, setEditing] = useState(false);
-  const [preset, setPreset] = useState<IntentionPreset | undefined>();
+  const [preset, setPreset] = useState<IntentionPreset | "">("");
   const [customText, setCustomText] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
-
-  const statement = buildIntentionStatement({
-    preset: intention?.preset,
-    customText: intention?.customText,
-  });
+  const [exportMessage, setExportMessage] = useState("");
+  const moment = intention?.preset === "other" ? intention.customText : intention?.preset || intention?.customText;
 
   const openEditor = () => {
-    setPreset(intention?.preset);
+    setPreset(intention?.preset || (intention?.customText ? "other" : ""));
     setCustomText(intention?.customText ?? "");
     setEditing(true);
   };
 
+  const closeEditor = () => {
+    setEditing(false);
+    setCustomText("");
+    setPreset("");
+  };
+
+  const saveIntention = () => {
+    updateSettings({
+      implementationIntention: preset
+        ? { preset, customText: preset === "other" ? customText.trim() : undefined }
+        : undefined,
+    });
+    closeEditor();
+  };
+
   const handleExport = () => {
-    const json = exportJson();
-    const blob = new Blob([json], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `walk-instead-export-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    try {
+      const blob = new Blob([exportJson()], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "walk-instead-export.json";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+      setExportMessage("Check your downloads for walk-instead-export.json. Store the file somewhere private.");
+    } catch {
+      setExportMessage("Export unavailable. Check your browser’s download settings and try again.");
+    }
   };
 
   return (
     <>
-      <ScreenHeader title="Settings" backHref="/" />
-      <Screen className="gap-8">
-        <section>
-          <fieldset>
-            <legend className="text-lg font-semibold">Default walk length</legend>
-            <p className="mt-2 text-sm leading-relaxed text-[var(--color-text-secondary)]">
-              Choose this while you&apos;re calm. A walk already in progress keeps
-              its original time; you can still finish early or keep going.
-            </p>
-            <div className="mt-4 grid grid-cols-4 gap-2">
-              {DURATION_PRESETS_SECONDS.map((seconds) => (
-                <label key={seconds} className="cursor-pointer">
-                  <input
-                    className="peer sr-only"
-                    type="radio"
-                    name="default-walk-duration"
-                    value={seconds}
-                    checked={data.settings.defaultDurationSeconds === seconds}
-                    onChange={() => updateSettings({ defaultDurationSeconds: seconds })}
-                  />
-                  <span className="flex min-h-12 items-center justify-center rounded-[var(--radius-md)] border border-[var(--color-control-border)] bg-[var(--color-surface)] text-sm font-medium peer-checked:border-[var(--color-primary)] peer-checked:bg-[var(--color-primary-subtle)] peer-checked:text-[var(--color-primary)] peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--color-primary)]">
-                    {seconds / 60} min
-                  </span>
-                </label>
-              ))}
-            </div>
-            {!DURATION_PRESETS_SECONDS.includes(data.settings.defaultDurationSeconds) && (
-              <p className="mt-2 text-sm text-[var(--color-text-secondary)]">
-                Current custom default: {Math.round(data.settings.defaultDurationSeconds / 60)} minutes.
-                Choose a standard option above to change it.
-              </p>
-            )}
-          </fieldset>
-        </section>
-
-        <section>
-          <h2 className="text-lg font-semibold">My intention</h2>
-          <Card className="mt-3">
-            <p className="text-[15px] leading-relaxed">{statement}</p>
-          </Card>
-          <div className="mt-3">
-            <SecondaryButton onClick={openEditor}>Edit intention</SecondaryButton>
+      <Screen className="pt-5">
+        <h1 className="editorial-heading step-heading">Settings</h1>
+        <fieldset className="mt-8 min-w-0">
+          <legend className="font-semibold">Default pause length</legend>
+          <p className={`mt-1 ${paragraph}`}>
+            Applies to your next session. You can finish at any time.
+          </p>
+          <div className="mt-4 grid grid-cols-2 gap-2 min-[340px]:grid-cols-4">
+            {DURATION_PRESETS_SECONDS.map((seconds) => (
+              <label key={seconds} className="cursor-pointer">
+                <input
+                  className="peer sr-only"
+                  type="radio"
+                  name="default-walk-duration"
+                  value={seconds}
+                  checked={defaultDurationSeconds === seconds}
+                  onChange={() => updateSettings({ defaultDurationSeconds: seconds })}
+                />
+                <span className="flex min-h-12 items-center justify-center rounded-[var(--radius-md)] border border-[var(--color-control-border)] px-1 py-2 text-center text-[15px] font-medium tabular-nums transition-colors peer-checked:border-[var(--color-primary)] peer-checked:bg-[var(--color-primary)] peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--color-primary)]">
+                  {seconds / 60} min
+                </span>
+              </label>
+            ))}
           </div>
+          {!DURATION_PRESETS_SECONDS.includes(defaultDurationSeconds) && (
+            <p className={`mt-2 ${paragraph}`}>
+              Your current setting is {Math.round(defaultDurationSeconds / 60)} minutes.
+            </p>
+          )}
+        </fieldset>
+
+        <section className="my-7 rounded-[var(--radius-lg)] bg-[var(--color-primary-subtle)] px-5 pt-5 pb-2">
+          <h2 className="step-kicker">
+            {moment ? "My intention" : "An example intention"}
+          </h2>
+          <p className="editorial-heading mt-3 text-[1.3rem] leading-snug [overflow-wrap:anywhere]">
+            When I notice myself {moment || "stuck scrolling"}, I’ll pause before deciding what to do next.
+          </p>
+          <button
+            type="button"
+            onClick={openEditor}
+            className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-semibold text-[var(--color-primary)] underline-offset-4 hover:underline"
+          >
+            <Pencil aria-hidden size={15} /> {moment ? "Edit intention" : "Set my intention"}
+          </button>
         </section>
 
-        <section>
-          <h2 className="text-lg font-semibold">Data and privacy</h2>
-          <ul className="mt-3 space-y-2 text-[14px] leading-relaxed text-[var(--color-text-secondary)]">
-            <li>No account is required.</li>
-            <li>Walk information is stored locally on the device.</li>
-            <li>Notes are not transmitted.</li>
-            <li>
-              Clearing browser data or uninstalling the PWA may remove local
-              records.
-            </li>
-            <li>This prototype does not synchronize across devices.</li>
-          </ul>
-          <div className="mt-4 flex flex-col gap-2">
+        <InstallPrompt />
+
+        <section id="privacy" className="scroll-mt-4 py-6">
+          <h2 className="flex items-center gap-3 font-semibold">
+            <ShieldCheck aria-hidden size={19} className="shrink-0 text-[var(--color-primary)]" />
+            Data and privacy
+          </h2>
+          <p className={`mt-3 ${paragraph}`}>
+            Sessions and notes stay in this browser with no account or cloud sync.
+            Anyone using this browser can read them.
+          </p>
+          <p className={`mt-3 ${paragraph}`}>
+            Clearing site data or removing the app can erase your history.
+            An export includes your notes and settings in plain text.
+          </p>
+          <div className="mt-5">
             <SecondaryButton onClick={handleExport}>
-              Export data as JSON
+              <Download aria-hidden size={17} /> Export data as JSON
             </SecondaryButton>
-            <SecondaryButton onClick={() => setConfirmDelete(true)}>
-              Delete all data
-            </SecondaryButton>
+            <p className={`mt-2 ${paragraph}`} role="status">{exportMessage}</p>
+            <button
+              type="button"
+              onClick={() => setConfirmDelete(true)}
+              className="inline-flex min-h-11 items-center gap-2 rounded-lg text-[15px] font-medium text-[#8a4032] underline-offset-4 hover:underline"
+            >
+              <Trash2 aria-hidden size={16} /> Delete all data
+            </button>
           </div>
         </section>
 
-        <section>
-          <h2 className="text-lg font-semibold">Safety</h2>
-          <div className="mt-3 space-y-3 text-[14px] leading-relaxed text-[var(--color-text-secondary)]">
+        <details className="group border-y border-[var(--color-border)]">
+          <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 py-3 font-medium [&::-webkit-details-marker]:hidden">
+            <LifeBuoy aria-hidden size={19} className="shrink-0 text-[var(--color-primary)]" />
+            <span className="flex-1">Safety and beta feedback</span>
+            <ChevronDown aria-hidden size={18} className="shrink-0 group-open:rotate-180" />
+          </summary>
+          <div className={`space-y-3 pb-5 ${paragraph}`}>
             <p>
-              Walk Instead is a personal reflection tool, not medical care,
-              therapy, substance-use treatment, crisis support, or emergency
-              assistance.
+              Walk only when it’s safe. Stop somewhere safe before using your phone.
+              Never use it while driving. To stay where you are, choose Pause in place.
             </p>
             <p>
-              Only walk when your surroundings, health, weather, and
-              circumstances make it safe.
+              Walk Instead cannot provide medical care or crisis support.
+              Seek urgent medical help for dangerous withdrawal symptoms or immediate danger.
             </p>
             <p>
-              Do not use the app while driving or in any situation requiring
-              your full attention.
+              <strong>Testing the beta?</strong> Reply to the person who invited you.
+              Share your device, browser and what got in the way. Leave out private
+              details, notes and exports.
             </p>
           </div>
-        </section>
-
-        <p className="text-center text-xs text-[var(--color-text-muted)] pb-4">
-          Walk Instead v0.2 design draft · Walk first. Decide afterward.
-        </p>
+        </details>
       </Screen>
 
       <ConfirmationDialog
         open={editing}
-        title="Edit intention"
-        onClose={() => setEditing(false)}
+        title={moment ? "Edit intention" : "Set my intention"}
+        onClose={closeEditor}
         actions={
           <>
             <PrimaryButton
-              onClick={() => {
-                if (!preset) return;
-                updateSettings({
-                  implementationIntention: {
-                    preset,
-                    customText: customText.trim() || undefined,
-                  },
-                });
-                setEditing(false);
-              }}
-              disabled={!preset || (preset === "other" && !customText.trim())}
+              onClick={saveIntention}
+              disabled={(!moment && !preset) || (preset === "other" && !customText.trim())}
             >
-              Save
+              {moment && !preset ? "Clear intention" : "Save"}
             </PrimaryButton>
-            <SecondaryButton onClick={() => setEditing(false)}>
-              Cancel
-            </SecondaryButton>
+            <SecondaryButton onClick={closeEditor}>Cancel</SecondaryButton>
           </>
         }
       >
-        <p className="mb-3 text-sm">When I notice myself…</p>
-        <div className="flex flex-col gap-2 max-h-64 overflow-y-auto">
-          {INTENTION_PRESETS.map((option) => {
-            const selected = preset === option;
-            return (
-              <button
-                key={option}
-                type="button"
-                onClick={() => setPreset(option)}
-                className={`min-h-11 w-full rounded-[var(--radius-md)] border px-3 py-2 text-left text-sm capitalize ${
-                  selected
-                    ? "border-[var(--color-primary)] bg-[var(--color-primary-subtle)]"
-                    : "border-[var(--color-control-border)]"
-                }`}
-              >
-                {option}
-              </button>
-            );
-          })}
-        </div>
+        <label className="block">
+          When I notice myself…
+          <select
+            className={field}
+            value={preset}
+            onChange={(event) => setPreset(event.target.value as IntentionPreset | "")}
+          >
+            <option value="">{moment ? "No intention" : "Choose a moment"}</option>
+            {INTENTION_PRESETS.map((option) => (
+              <option key={option} value={option}>{option === "other" ? "Use my own words" : option}</option>
+            ))}
+          </select>
+        </label>
         {preset === "other" && (
-          <input
-            type="text"
-            value={customText}
-            onChange={(e) => setCustomText(e.target.value)}
-            className="mt-3 w-full min-h-11 rounded-[var(--radius-md)] border border-[var(--color-control-border)] px-3 text-sm"
-            placeholder="Your words"
-            maxLength={80}
-            aria-label="Custom intention"
-          />
+          <label className="mt-3 block">
+            In your own words
+            <input
+              type="text"
+              value={customText}
+              onChange={(event) => setCustomText(event.target.value)}
+              className={field}
+              placeholder="reaching for my phone"
+              maxLength={80}
+            />
+          </label>
         )}
+        <p className="mt-3">I’ll pause before deciding what to do next.</p>
       </ConfirmationDialog>
 
       <ConfirmationDialog
@@ -209,23 +228,18 @@ function SettingsContent() {
         onClose={() => setConfirmDelete(false)}
         actions={
           <>
-            <PrimaryButton
-              onClick={() => {
-                deleteAllData();
-                setConfirmDelete(false);
-                router.replace("/");
-              }}
-            >
+            <SecondaryButton onClick={() => setConfirmDelete(false)}>Keep my data</SecondaryButton>
+            <PrimaryButton onClick={() => {
+              setConfirmDelete(false);
+              if (deleteAllData()) router.replace("/");
+            }}>
               Delete everything
             </PrimaryButton>
-            <SecondaryButton onClick={() => setConfirmDelete(false)}>
-              Keep my data
-            </SecondaryButton>
           </>
         }
       >
-        This clears walks, notes, and settings on this device and returns you
-        to the home screen. It cannot be undone.
+        This erases your sessions, notes and settings from this browser. Downloaded
+        copies remain. You can’t undo this.
       </ConfirmationDialog>
     </>
   );

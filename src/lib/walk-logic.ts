@@ -3,6 +3,7 @@ import {
   type StateAfter,
   type UsefulPause,
   type WalkEvent,
+  type WalkMode,
 } from "./types";
 
 export function getElapsedSeconds(startedAt: string, nowMs = Date.now()): number {
@@ -70,12 +71,14 @@ export function isStaleActiveWalk(
 ): boolean {
   if (walk.status !== "active") return false;
   const start = Date.parse(walk.startedAt);
-  if (Number.isNaN(start)) return true;
+  // The UI clock ticks once per second and can predate a just-created pause.
+  if (!Number.isFinite(start) || start > nowMs + 5000) return true;
   return nowMs - start >= thresholdMs;
 }
 
 export function createWalkEvent(params: {
   id: string;
+  mode?: WalkMode;
   startedAt?: string;
   targetDurationSeconds: number;
   isPractice?: boolean;
@@ -83,6 +86,7 @@ export function createWalkEvent(params: {
   const now = params.startedAt ?? new Date().toISOString();
   return {
     id: params.id,
+    mode: params.mode ?? "walk",
     startedAt: now,
     targetDurationSeconds: params.targetDurationSeconds,
     status: "active",
@@ -92,38 +96,47 @@ export function createWalkEvent(params: {
   };
 }
 
+/** An unattended timer is not evidence of hours spent walking or pausing. */
+export function recordedSeconds(
+  walk: Pick<WalkEvent, "startedAt" | "endedAt" | "actualDurationSeconds">,
+): number | undefined {
+  const seconds = walk.actualDurationSeconds;
+  if (seconds == null || !Number.isInteger(seconds) || seconds < 0 ||
+      seconds * 1000 >= STALE_WALK_THRESHOLD_MS) return undefined;
+  const start = Date.parse(walk.startedAt);
+  if (!Number.isFinite(start)) return undefined;
+  if (walk.endedAt !== undefined) {
+    const elapsed = Date.parse(walk.endedAt) - start;
+    if (!Number.isFinite(elapsed) || elapsed < 0 || elapsed >= STALE_WALK_THRESHOLD_MS) {
+      return undefined;
+    }
+  }
+  return seconds;
+}
+
+function closeWalk(walk: WalkEvent, endedAt: string, status: "completed" | "abandoned"): WalkEvent {
+  const closed = { ...walk, endedAt, status, updatedAt: endedAt };
+  const seconds = recordedSeconds({
+    ...closed,
+    actualDurationSeconds: getElapsedSeconds(walk.startedAt, Date.parse(endedAt)),
+  });
+  if (seconds === undefined) delete closed.actualDurationSeconds;
+  else closed.actualDurationSeconds = seconds;
+  return closed;
+}
+
 export function endWalkEvent(
   walk: WalkEvent,
   endedAt = new Date().toISOString(),
 ): WalkEvent {
-  const actualDurationSeconds = getElapsedSeconds(
-    walk.startedAt,
-    Date.parse(endedAt),
-  );
-  return {
-    ...walk,
-    endedAt,
-    actualDurationSeconds,
-    status: "completed",
-    updatedAt: endedAt,
-  };
+  return closeWalk(walk, endedAt, "completed");
 }
 
 export function abandonWalkEvent(
   walk: WalkEvent,
   endedAt = new Date().toISOString(),
 ): WalkEvent {
-  const actualDurationSeconds = getElapsedSeconds(
-    walk.startedAt,
-    Date.parse(endedAt),
-  );
-  return {
-    ...walk,
-    endedAt,
-    actualDurationSeconds,
-    status: "abandoned",
-    updatedAt: endedAt,
-  };
+  return closeWalk(walk, endedAt, "abandoned");
 }
 
 export interface HistorySummary {
@@ -133,6 +146,10 @@ export interface HistorySummary {
   usefulPauseCount: number;
   completedWithPauseRating: number;
   totalWalkingSeconds: number;
+  totalPauseSeconds: number;
+  completedWithChoiceRoom: number;
+  choiceRoomCount: number;
+  hasEnoughForChoiceSummary: boolean;
   hasEnoughForFeelingSummary: boolean;
   hasEnoughForPauseSummary: boolean;
 }
@@ -150,9 +167,18 @@ export function calculateHistorySummary(walks: WalkEvent[]): HistorySummary {
   let usefulPauseCount = 0;
   let completedWithPauseRating = 0;
   let totalWalkingSeconds = 0;
+  let totalPauseSeconds = 0;
+  let completedWithChoiceRoom = 0;
+  let choiceRoomCount = 0;
 
   for (const walk of completed) {
-    totalWalkingSeconds += walk.actualDurationSeconds ?? 0;
+    const seconds = recordedSeconds(walk) ?? 0;
+    totalPauseSeconds += seconds;
+    if (walk.mode !== "still") totalWalkingSeconds += seconds;
+    if (walk.choiceRoom) {
+      completedWithChoiceRoom += 1;
+      if (walk.choiceRoom === "yes" || walk.choiceRoom === "somewhat") choiceRoomCount += 1;
+    }
     if (walk.stateAfter) {
       completedWithState += 1;
       if (walk.stateAfter === "better") betterCount += 1;
@@ -172,6 +198,10 @@ export function calculateHistorySummary(walks: WalkEvent[]): HistorySummary {
     usefulPauseCount,
     completedWithPauseRating,
     totalWalkingSeconds,
+    totalPauseSeconds,
+    completedWithChoiceRoom,
+    choiceRoomCount,
+    hasEnoughForChoiceSummary: completedWithChoiceRoom >= 2,
     // Avoid misleading fractions after a single event
     hasEnoughForFeelingSummary: completedWithState >= 2,
     hasEnoughForPauseSummary: completedWithPauseRating >= 2,

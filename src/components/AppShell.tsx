@@ -12,7 +12,7 @@ export function AppShell({
   return (
     <div className="min-h-dvh w-full flex justify-center bg-[var(--color-page-outside)]">
       <div
-        className={`relative flex w-full max-w-[var(--max-app-width)] min-h-dvh flex-col bg-[var(--color-bg)] shadow-[var(--shadow-soft)] ${className}`}
+        className={`app-frame relative flex w-full min-w-0 max-w-[var(--max-app-width)] min-h-dvh flex-col bg-[var(--color-bg)] shadow-[var(--shadow-soft)] ${className}`}
       >
         {children}
       </div>

@@ -8,7 +8,12 @@ export default defineConfig({
   workers: 1,
   reporter: "list",
   use: {
-    ...devices["Desktop Chrome"],
+    ...(process.env.WALK_WEBKIT ? devices["iPhone 14"] : devices["Desktop Chrome"]),
+    launchOptions: process.env.WALK_WEBKIT
+      ? { executablePath: process.env.WALK_WEBKIT_PATH }
+      : process.env.WALK_CHROMIUM_PATH
+        ? { executablePath: process.env.WALK_CHROMIUM_PATH, args: ["--disable-gpu"] }
+        : {},
     baseURL: "http://127.0.0.1:3000",
     // Verify the app's client navigation without a previously installed PWA
     // injecting cached assets. Offline/cache behavior needs a separate test.
@@ -17,7 +22,7 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   webServer: {
-    command: "npm run start -- -p 3000",
+    command: "npm run start -- -H 127.0.0.1 -p 3000",
     url: "http://127.0.0.1:3000",
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

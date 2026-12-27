@@ -3,17 +3,16 @@ import withPWAInit from "@ducanh2912/next-pwa";
 const withPWA = withPWAInit({
   dest: "public",
   disable: process.env.NODE_ENV === "development",
-  // Manual guarded registration avoids unhandled errors when workers are blocked.
   register: false,
-  // Route transitions are client-side in Next; cache visited route HTML explicitly.
-  cacheOnFrontEndNav: true,
-  fallbacks: {
-    document: "/offline",
+  // Only static, build-versioned app shells. Never cache a visited URL or
+  // force a reload on reconnection while someone is writing.
+  dynamicStartUrl: false,
+  reloadOnOnline: false,
+  workboxOptions: {
+    swSrc: "public/noprecache/walk-worker.js",
   },
 });
 
-const nextConfig = {
+export default withPWA({
   reactStrictMode: true,
-};
-
-export default withPWA(nextConfig);
+});

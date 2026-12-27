@@ -2,6 +2,7 @@ import {
   DATA_VERSION,
   DEFAULT_APP_DATA,
   DEFAULT_SETTINGS,
+  INTENTION_PRESETS,
   STORAGE_KEY,
   type AppData,
   type ImplementationIntention,
@@ -12,6 +13,7 @@ import {
   type WalkStatus,
   type WalkTrigger,
 } from "./types";
+import { recordedSeconds } from "./walk-logic";
 
 export type StorageResult<T> =
   | { ok: true; data: T }
@@ -47,19 +49,22 @@ function isUsefulPause(value: unknown): value is UsefulPause {
 
 function parseIntention(value: unknown): ImplementationIntention | undefined {
   if (!isRecord(value)) return undefined;
-  const preset =
-    typeof value.preset === "string" ? (value.preset as ImplementationIntention["preset"]) : undefined;
+  const preset = INTENTION_PRESETS.find((option) => option === value.preset);
   const customText =
     typeof value.customText === "string" ? value.customText : undefined;
   if (!preset && !customText) return undefined;
   return { preset, customText };
 }
 
+function isDuration(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 60 && value <= 3600;
+}
+
 function parseWalkEvent(value: unknown): WalkEvent | null {
   if (!isRecord(value)) return null;
   if (typeof value.id !== "string" || !value.id) return null;
-  if (typeof value.startedAt !== "string") return null;
-  if (typeof value.targetDurationSeconds !== "number") return null;
+  if (typeof value.startedAt !== "string" || !Number.isFinite(Date.parse(value.startedAt))) return null;
+  if (!isDuration(value.targetDurationSeconds)) return null;
   if (!isWalkStatus(value.status)) return null;
   if (typeof value.isPractice !== "boolean") return null;
   if (typeof value.createdAt !== "string") return null;
@@ -67,6 +72,7 @@ function parseWalkEvent(value: unknown): WalkEvent | null {
 
   const walk: WalkEvent = {
     id: value.id,
+    mode: value.mode === "still" ? "still" : "walk",
     startedAt: value.startedAt,
     targetDurationSeconds: value.targetDurationSeconds,
     status: value.status,
@@ -76,8 +82,9 @@ function parseWalkEvent(value: unknown): WalkEvent | null {
   };
 
   if (typeof value.endedAt === "string") walk.endedAt = value.endedAt;
-  if (typeof value.actualDurationSeconds === "number") {
-    walk.actualDurationSeconds = value.actualDurationSeconds;
+  if (walk.status !== "active" && typeof value.actualDurationSeconds === "number") {
+    const seconds = recordedSeconds({ ...walk, actualDurationSeconds: value.actualDurationSeconds });
+    if (seconds !== undefined) walk.actualDurationSeconds = seconds;
   }
   if (isWalkTrigger(value.trigger)) walk.trigger = value.trigger;
   if (typeof value.customTrigger === "string") {
@@ -85,6 +92,7 @@ function parseWalkEvent(value: unknown): WalkEvent | null {
   }
   if (isStateAfter(value.stateAfter)) walk.stateAfter = value.stateAfter;
   if (isUsefulPause(value.usefulPause)) walk.usefulPause = value.usefulPause;
+  if (isUsefulPause(value.choiceRoom)) walk.choiceRoom = value.choiceRoom;
   if (typeof value.note === "string") walk.note = value.note;
 
   return walk;
@@ -95,14 +103,9 @@ function parseSettings(value: unknown): UserSettings {
   return {
     onboardingCompleted: Boolean(value.onboardingCompleted),
     implementationIntention: parseIntention(value.implementationIntention),
-    defaultDurationSeconds:
-      typeof value.defaultDurationSeconds === "number" &&
-      Number.isFinite(value.defaultDurationSeconds) &&
-      Number.isInteger(value.defaultDurationSeconds) &&
-      value.defaultDurationSeconds >= 60 &&
-      value.defaultDurationSeconds <= 3600
-        ? value.defaultDurationSeconds
-        : DEFAULT_SETTINGS.defaultDurationSeconds,
+    defaultDurationSeconds: isDuration(value.defaultDurationSeconds)
+      ? value.defaultDurationSeconds
+      : DEFAULT_SETTINGS.defaultDurationSeconds,
     reducedMotion:
       typeof value.reducedMotion === "boolean"
         ? value.reducedMotion
@@ -124,27 +127,30 @@ export function parseAppData(raw: unknown): StorageResult<AppData> {
     };
   }
 
-  const version =
-    typeof raw.version === "number" ? raw.version : DATA_VERSION;
-
-  // Future migrations would branch on version here
-  if (version > DATA_VERSION) {
+  if (raw.version !== undefined && raw.version !== DATA_VERSION) {
     return {
       ok: false,
-      error: "Stored data is from a newer app version.",
+      error: "This app can’t read the saved data version.",
       data: structuredClone(DEFAULT_APP_DATA),
     };
   }
 
   const settings = parseSettings(raw.settings);
-  const walksRaw = Array.isArray(raw.walks) ? raw.walks : [];
+  if (!Array.isArray(raw.walks)) {
+    return { ok: false, error: "Could not read saved pauses.", data: structuredClone(DEFAULT_APP_DATA) };
+  }
   const walks: WalkEvent[] = [];
+  const ids = new Set<string>();
   let dropped = 0;
 
-  for (const item of walksRaw) {
+  for (const item of raw.walks) {
     const walk = parseWalkEvent(item);
-    if (walk) walks.push(walk);
-    else dropped += 1;
+    if (!walk || ids.has(walk.id)) {
+      dropped += 1;
+      continue;
+    }
+    ids.add(walk.id);
+    walks.push(walk);
   }
 
   // Ensure at most one active walk (keep most recent)
@@ -186,91 +192,79 @@ export function serializeAppData(data: AppData): string {
   return JSON.stringify(data);
 }
 
-function canUseLocalStorage(): boolean {
-  if (typeof window === "undefined") return false;
+// Reading and deleting must still work when storage is full. A write probe
+// would fail in that situation and incorrectly hide existing records.
+export function loadAppData(): StorageResult<AppData> & { raw?: string | null } {
+  let raw: string | null;
   try {
-    const probe = "__walk_instead_probe__";
-    window.localStorage.setItem(probe, "1");
-    window.localStorage.removeItem(probe);
-    return true;
+    raw = window.localStorage.getItem(STORAGE_KEY);
   } catch {
-    return false;
-  }
-}
-
-export function loadAppData(): StorageResult<AppData> {
-  if (!canUseLocalStorage()) {
     return {
       ok: false,
       error: "Local storage is unavailable.",
       data: structuredClone(DEFAULT_APP_DATA),
     };
   }
-
+  if (raw === null) return { ok: true, data: structuredClone(DEFAULT_APP_DATA), raw };
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      return { ok: true, data: structuredClone(DEFAULT_APP_DATA) };
-    }
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(raw);
-    } catch {
-      return {
-        ok: false,
-        error: "Stored data was corrupted and could not be read.",
-        data: structuredClone(DEFAULT_APP_DATA),
-      };
-    }
-    return parseAppData(parsed);
+    return { ...parseAppData(JSON.parse(raw)), raw };
   } catch {
     return {
       ok: false,
-      error: "Could not read local storage.",
+      error: "Stored data was corrupted and could not be read.",
       data: structuredClone(DEFAULT_APP_DATA),
+      raw,
     };
   }
 }
 
 export function saveAppData(data: AppData): StorageResult<AppData> {
-  if (!canUseLocalStorage()) {
-    return {
-      ok: false,
-      error: "Local storage is unavailable. Changes may not persist.",
-      data,
-    };
-  }
   try {
     window.localStorage.setItem(STORAGE_KEY, serializeAppData(data));
     return { ok: true, data };
   } catch {
     return {
       ok: false,
-      error: "Could not save to local storage.",
+      error: "Could not save changes. They may be lost if you close or reload this tab.",
       data,
     };
   }
 }
 
-export function clearAppData(): StorageResult<AppData> {
-  const empty = structuredClone(DEFAULT_APP_DATA);
-  if (!canUseLocalStorage()) {
-    return {
-      ok: false,
-      error: "Local storage is unavailable.",
-      data: empty,
-    };
+// Earlier builds autosaved reflections in per-tab sessionStorage. Clean up only
+// this app’s keys, including abandoned drafts left behind by an older version.
+const DRAFT_PREFIX = "walk-instead:reflection-draft:";
+
+export function clearLegacyDrafts(shouldRemove: (id: string) => boolean): boolean {
+  try {
+    const store = window.sessionStorage;
+    for (let i = store.length - 1; i >= 0; i--) {
+      const key = store.key(i);
+      if (key?.startsWith(DRAFT_PREFIX) && shouldRemove(key.slice(DRAFT_PREFIX.length))) {
+        store.removeItem(key);
+      }
+    }
+    return true;
+  } catch {
+    return false;
   }
+}
+
+export function clearAppData(): StorageResult<AppData> {
+  const draftsCleared = clearLegacyDrafts(() => true);
   try {
     window.localStorage.removeItem(STORAGE_KEY);
-    return { ok: true, data: empty };
   } catch {
     return {
       ok: false,
-      error: "Could not clear local storage.",
-      data: empty,
+      error: "Could not delete saved data. Check your browser’s storage settings and try again.",
+      data: loadAppData().data,
     };
   }
+  const data = structuredClone(DEFAULT_APP_DATA);
+  return draftsCleared
+    ? { ok: true, data }
+    : { ok: false, error: "Could not clear old reflection drafts. Close this tab to clear them.", data };
 }
 
 export function exportAppDataJson(data: AppData): string {

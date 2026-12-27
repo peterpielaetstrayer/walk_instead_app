@@ -1,87 +1,89 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Footprints } from "lucide-react";
+import { BookOpen, Footprints, Leaf, Settings } from "lucide-react";
 import { HydrationGate } from "@/components/HydrationGate";
-import { ScreenHeader } from "@/components/ScreenHeader";
-import { PrimaryButton } from "@/components/Buttons";
-import { SafetyNote, Screen } from "@/components/ui";
+import { AppIconMark, Shore } from "@/components/Illustration";
+import { PrimaryButton, TextLink } from "@/components/Buttons";
+import { SafetyNote } from "@/components/ui";
 import { useWalkStore } from "@/lib/walk-store";
+import { useClock } from "@/lib/useClock";
+import { isStaleActiveWalk, isTargetReached } from "@/lib/walk-logic";
+import type { WalkMode } from "@/lib/types";
 
 export default function HomePage() {
-  return (
-    <HydrationGate>
-      <HomeContent />
-    </HydrationGate>
-  );
+  return <HydrationGate><HomeContent /></HydrationGate>;
 }
 
 function HomeContent() {
   const router = useRouter();
-  const { activeWalk, startWalk, storageError, data } = useWalkStore();
-
-  // No onboarding, context picker, account or route choice can block a first walk.
-  const begin = () => {
-    if (!activeWalk) startWalk();
+  const { activeWalk, startWalk, data } = useWalkStore();
+  const now = useClock();
+  const stale = !!activeWalk && isStaleActiveWalk(activeWalk, now);
+  const resume = activeWalk && !stale ? activeWalk : null;
+  const still = resume?.mode === "still";
+  const elapsed = resume && isTargetReached(resume.startedAt, resume.targetDurationSeconds, now);
+  const minutes = Math.round((resume?.targetDurationSeconds ?? data.settings.defaultDurationSeconds) / 60);
+  const begin = (mode: WalkMode) => {
+    startWalk({ mode, fresh: !!activeWalk });
     router.push("/walk");
   };
-
+  const Icon = still ? Leaf : Footprints;
   return (
     <>
-      <ScreenHeader title="" menuHref="/settings" />
-      <Screen className="justify-between">
-        <div className="flex flex-1 flex-col justify-center pt-10 pb-12">
-          <p className="text-[11px] font-semibold tracking-[0.19em] text-[var(--color-text-secondary)]">
-            WALK INSTEAD
-          </p>
-          <h1 className="editorial-heading mt-12 max-w-sm text-[clamp(2.65rem,10vw,3.3rem)] leading-[1.12] tracking-[-0.025em]">
-            You don&apos;t have to decide yet.
+      <header className="brandbar">
+        <div className="flex items-center gap-2.5 text-[var(--color-primary)]">
+          <AppIconMark size={33} />
+          <span className="editorial-heading font-medium text-[1.32rem] tracking-tight">Walk Instead</span>
+        </div>
+        <nav className="flex" aria-label="My app">
+          <Link href="/history" className="nav-icon" aria-label="History"><BookOpen aria-hidden size={21} /></Link>
+          <Link href="/settings" className="nav-icon" aria-label="Settings"><Settings aria-hidden size={21} /></Link>
+        </nav>
+      </header>
+      <main className="home text-center flex flex-1 flex-col">
+        <Shore />
+        <div className="home-copy">
+          <h1 className="editorial-heading home-title">
+            {resume ? <>Take your <em>time.</em></> : <>You don&apos;t have to <em>decide yet.</em></>}
           </h1>
-          <p className="mt-6 max-w-xs text-[17px] leading-[1.6] text-[var(--color-text-secondary)]">
-            Begin with a walk. Return when you&apos;re ready.
+          <p className="home-intro">
+            {resume
+              ? elapsed ? "Your timer is up. Finish whenever you’re ready." : "Your timer is running. You can finish at any time."
+              : <>Take a short walk.<br />Come back when you’re ready.</>}
           </p>
-
-          <div className="mt-12">
-            <PrimaryButton
-              onClick={begin}
-              className="min-h-16 text-[17px]"
-              aria-label={activeWalk ? "Return to your walk" : "Begin a walk now"}
-            >
-              <Footprints aria-hidden className="h-5 w-5" />
-              {activeWalk ? "Return to my walk" : "Begin walking"}
-            </PrimaryButton>
-            <p className="mt-3 text-center text-[13px] text-[var(--color-text-muted)]">
-              {Math.round((activeWalk?.targetDurationSeconds ?? data.settings.defaultDurationSeconds) / 60)} minutes · No route required
-            </p>
-          </div>
-
-          {storageError && (
-            <p className="mt-5 text-sm text-[var(--color-text-secondary)]" role="status">
-              {storageError}
+        </div>
+        <div className="home-actions">
+          <PrimaryButton
+            onClick={() => resume ? router.push("/walk") : begin("walk")}
+            className="main-action"
+          >
+            <Icon size={21} strokeWidth={1.9} aria-hidden />
+            {resume ? still ? "Return to my pause" : "Return to my walk" : "Begin walking"}
+          </PrimaryButton>
+          <p className="mt-3 text-sm text-[var(--color-text-secondary)]">
+            {minutes} minutes · {still ? "Stay where you are" : "No route required"}
+          </p>
+          {resume ? (
+            <TextLink className="mt-3" onClick={() => begin(still ? "still" : "walk")}>
+              Start fresh instead
+            </TextLink>
+          ) : (
+            <TextLink className="mt-3 inline-flex items-center justify-center gap-2" onClick={() => begin("still")}>
+              <Leaf size={18} aria-hidden /> Pause in place
+            </TextLink>
+          )}
+          {stale && (
+            <p className="text-sm text-[var(--color-text-secondary)]">
+              <Link href="/walk" className="inline-flex min-h-11 items-center underline underline-offset-4">
+                Review your unfinished {activeWalk?.mode === "still" ? "pause" : "walk"}
+              </Link>
             </p>
           )}
         </div>
-
-        <div className="border-t border-[var(--color-border)] pt-4 pb-2">
-          <div className="flex items-center justify-between gap-4">
-            <button
-              type="button"
-              onClick={() => router.push("/history")}
-              className="min-h-11 text-sm font-medium underline-offset-4 hover:underline"
-            >
-              See my walks
-            </button>
-            <button
-              type="button"
-              onClick={() => router.push("/settings")}
-              className="min-h-11 text-sm font-medium underline-offset-4 hover:underline"
-            >
-              Personalize later
-            </button>
-          </div>
-          <SafetyNote className="mt-2" />
-        </div>
-      </Screen>
+        <SafetyNote className="home-safety" />
+      </main>
     </>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Footprints, Leaf, PenLine } from "lucide-react";
 import { HydrationGate } from "@/components/HydrationGate";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { PrimaryButton, SecondaryButton, TextLink } from "@/components/Buttons";
@@ -9,202 +10,154 @@ import { ProgressTimer } from "@/components/ProgressTimer";
 import { BottomSheet, ConfirmationDialog } from "@/components/Dialog";
 import { Screen } from "@/components/ui";
 import { formatStaleWalkLabel } from "@/lib/format";
-import { getRecoveryAction, isTargetReached } from "@/lib/walk-logic";
+import { getRecoveryAction } from "@/lib/walk-logic";
 import { useWalkStore } from "@/lib/walk-store";
 import { useClock } from "@/lib/useClock";
 
 export default function WalkPage() {
-  return (
-    <HydrationGate>
-      <WalkContent />
-    </HydrationGate>
-  );
+  return <HydrationGate><WalkContent /></HydrationGate>;
 }
 
 function WalkContent() {
+  const { activeWalk } = useWalkStore();
   const router = useRouter();
-  const {
-    activeWalk,
-    updateWalk,
-    endActiveWalkForCheckIn,
-    abandonWalk,
-    deleteWalk,
-  } = useWalkStore();
+  if (!activeWalk) {
+    return (
+      <Screen className="justify-center">
+        <h1 className="editorial-heading text-3xl">No pause is active.</h1>
+        <PrimaryButton className="mt-6" onClick={() => router.replace("/")}>Return home</PrimaryButton>
+      </Screen>
+    );
+  }
+  return <Session key={activeWalk.id} />;
+}
 
+function Session() {
+  const router = useRouter();
+  const { activeWalk, startWalk, updateWalk, endActiveWalkForCheckIn, abandonWalk, storageError } = useWalkStore();
   const now = useClock();
   const [endConfirm, setEndConfirm] = useState(false);
   const [thoughtOpen, setThoughtOpen] = useState(false);
   const [draftThought, setDraftThought] = useState("");
-  const [keepWalking, setKeepWalking] = useState(false);
+  const [continuing, setContinuing] = useState(false);
+  if (!activeWalk) return null;
 
-  if (!activeWalk) {
-    return (
-      <Screen className="justify-center">
-        <p className="editorial-heading text-3xl">No walk is active.</p>
-        <PrimaryButton className="mt-6" onClick={() => router.replace("/")}>
-          Return home
-        </PrimaryButton>
-      </Screen>
-    );
-  }
-
-  const recovery = getRecoveryAction(activeWalk, now);
-  const targetReached = isTargetReached(
-    activeWalk.startedAt,
-    activeWalk.targetDurationSeconds,
-    now,
-  );
-  const suggestCheckIn = targetReached && !keepWalking && recovery !== "stale";
-
+  const still = activeWalk.mode === "still";
+  const noun = still ? "pause" : "walk";
+  const Icon = still ? Leaf : Footprints;
+  const keep = still ? "Keep pausing" : "Keep walking";
+  const state = getRecoveryAction(activeWalk, now);
+  const ready = state === "check-in" && !continuing;
+  const minutes = Math.round(activeWalk.targetDurationSeconds / 60);
   const goCheckIn = () => {
     endActiveWalkForCheckIn(activeWalk.id);
-    router.push(`/check-in?id=${encodeURIComponent(activeWalk.id)}`);
+    router.replace(`/check-in?id=${encodeURIComponent(activeWalk.id)}`);
   };
-
   const openThought = () => {
     setDraftThought(activeWalk.note ?? "");
     setThoughtOpen(true);
   };
-
   const saveThought = () => {
     updateWalk(activeWalk.id, { note: draftThought.trim() || undefined });
     setThoughtOpen(false);
   };
 
-  if (recovery === "stale") {
-    return (
-      <>
-        <ScreenHeader onClose={() => router.push("/")} trailing={<span className="w-11" />} />
-        <Screen className="justify-center">
-          <h1 className="editorial-heading text-3xl">An unfinished walk.</h1>
-          <p className="mt-4 text-[var(--color-text-secondary)] leading-relaxed">
-            You started a walk {formatStaleWalkLabel(activeWalk.startedAt)}.
-            Choose how to close it. Nothing is counted without your input.
-          </p>
-          <div className="mt-9 flex flex-col gap-3">
-            <PrimaryButton onClick={goCheckIn}>Finish and check in</PrimaryButton>
-            <SecondaryButton
-              onClick={() => {
-                abandonWalk(activeWalk.id);
-                router.replace("/");
-              }}
-            >
-              Mark as unfinished
-            </SecondaryButton>
-            <TextLink
-              onClick={() => {
-                deleteWalk(activeWalk.id);
-                router.replace("/");
-              }}
-            >
-              Delete this walk
-            </TextLink>
-          </div>
-        </Screen>
-      </>
-    );
+  if (state === "stale" && !thoughtOpen && !endConfirm) {
+    return <>
+      <ScreenHeader onClose={() => router.replace("/")} trailing={<span className="w-11" />} />
+      <Screen className="justify-center">
+        <h1 className="editorial-heading step-heading">A fresh start?</h1>
+        <p className="mt-4 step-copy">
+          Your last {noun} began {formatStaleWalkLabel(activeWalk.startedAt)}.
+          Start again and keep your old notes in History. We won’t guess how long you spent.
+        </p>
+        <div className="mt-9 flex flex-col gap-3">
+          <PrimaryButton onClick={() => startWalk({ fresh: true, mode: "walk" })}>Begin a new walk</PrimaryButton>
+          <SecondaryButton onClick={() => startWalk({ fresh: true, mode: "still" })}>Pause in place</SecondaryButton>
+          <TextLink onClick={goCheckIn}>Finish the earlier {noun} and check in</TextLink>
+          <TextLink onClick={() => { abandonWalk(activeWalk.id); router.replace("/"); }}>
+            Mark as unfinished
+          </TextLink>
+        </div>
+      </Screen>
+    </>;
   }
 
   return (
     <>
-      <ScreenHeader onClose={() => router.push("/")} menuHref="/settings" />
-      <Screen className="pt-10">
-        <div aria-live="polite" className="sr-only">
-          {suggestCheckIn ? "Ten minutes complete. You can check in or keep walking." : ""}
-        </div>
-        <p className="text-[11px] font-semibold tracking-[0.18em] text-[var(--color-text-muted)]">
-          WALK IN PROGRESS
-        </p>
-        <h1 className="editorial-heading mt-9 text-[clamp(2rem,8vw,2.65rem)] leading-[1.19]">
-          {suggestCheckIn ? "Your pause is yours." : "The pause has begun."}
-        </h1>
-        <p className="mt-5 text-[16px] leading-relaxed text-[var(--color-text-secondary)]">
-          {suggestCheckIn
-            ? "You can keep walking or return when you're ready."
-            : "Keep moving. Nothing needs to be solved right now."}
-        </p>
-
-        <div className="mt-20">
-          <ProgressTimer
-            startedAt={activeWalk.startedAt}
-            targetDurationSeconds={activeWalk.targetDurationSeconds}
-          />
-        </div>
-        <p className="mt-6 text-center text-sm text-[var(--color-text-muted)]">
-          Put your phone away when it&apos;s safe to do so.
-        </p>
-
-        <div className="mt-auto pb-6 pt-16">
-          {suggestCheckIn ? (
-            <>
-              <PrimaryButton className="min-h-14" onClick={goCheckIn}>
-                Check in
-              </PrimaryButton>
-              <SecondaryButton className="mt-3 min-h-14" onClick={() => setKeepWalking(true)}>
-                Keep walking
-              </SecondaryButton>
-            </>
-          ) : (
-            <SecondaryButton className="min-h-14" onClick={openThought}>
-              {activeWalk.note ? "Edit saved thought" : "Save a thought"}
-            </SecondaryButton>
-          )}
-          {suggestCheckIn ? (
-            <div className="mt-3 flex justify-center">
-              <TextLink onClick={openThought}>Save a thought</TextLink>
-            </div>
-          ) : (
-            <div className="mt-3 flex justify-center">
-              <TextLink onClick={() => setEndConfirm(true)}>Finish early</TextLink>
-            </div>
-          )}
-          <p className="mt-6 text-center text-[13px] text-[var(--color-text-muted)]">
-            You can always choose what comes next.
+      <ScreenHeader onClose={() => router.replace("/")} />
+      <Screen className="session justify-evenly text-center">
+        <div className="py-3">
+          <p className="step-kicker flex items-center justify-center gap-2">
+            <Icon size={17} aria-hidden /> {still ? "Pause in place" : "Walk in progress"}
           </p>
+          <div role="status" className="sr-only">
+            {ready ? `${minutes} minutes complete. Check in or ${keep.toLowerCase()}.` : ""}
+          </div>
+          <h1 className="editorial-heading step-heading mt-5">
+            {ready ? "Take your time." : continuing ? "At your own pace." : "The pause has begun."}
+          </h1>
+          <p className="step-copy mx-auto mt-4">
+            {ready ? "Check in now or continue as long as you like."
+              : still ? "Settle in. Nothing needs to be solved right now."
+              : "Walk at your own pace. Nothing needs to be solved right now."}
+          </p>
+        </div>
+        <div className="py-6">
+          <ProgressTimer startedAt={activeWalk.startedAt} targetDurationSeconds={activeWalk.targetDurationSeconds} now={now} />
+          <p className="mx-auto mt-5 max-w-xs text-sm leading-relaxed text-[var(--color-text-secondary)]">
+            You can put your phone away. Come back when you’re ready.
+          </p>
+        </div>
+        <div className="mt-3 flex flex-col gap-2">
+          {ready ? <>
+            <PrimaryButton className="min-h-14" onClick={goCheckIn}>Check in</PrimaryButton>
+            <SecondaryButton onClick={() => setContinuing(true)}>{keep}</SecondaryButton>
+          </> : null}
+          {ready ? (
+            <TextLink onClick={openThought}>{activeWalk.note ? "Edit saved thought" : "Save a thought"}</TextLink>
+          ) : <>
+            <SecondaryButton className="min-h-14" onClick={openThought}>
+              <PenLine aria-hidden size={18} /> {activeWalk.note ? "Edit saved thought" : "Save a thought"}
+            </SecondaryButton>
+            <TextLink onClick={() => state === "check-in" ? goCheckIn() : setEndConfirm(true)}>
+              {state === "check-in" ? "Finish now" : "Finish early"}
+            </TextLink>
+          </>}
         </div>
       </Screen>
 
       <ConfirmationDialog
         open={endConfirm}
-        title="Finish this walk?"
+        title={`Finish this ${noun}?`}
         onClose={() => setEndConfirm(false)}
-        actions={
-          <>
-            <PrimaryButton onClick={() => { setEndConfirm(false); goCheckIn(); }}>
-              Finish now
-            </PrimaryButton>
-            <SecondaryButton onClick={() => setEndConfirm(false)}>
-              Keep walking
-            </SecondaryButton>
-          </>
-        }
+        actions={<>
+          <PrimaryButton onClick={goCheckIn}>Finish now</PrimaryButton>
+          <SecondaryButton onClick={() => setEndConfirm(false)}>{keep}</SecondaryButton>
+        </>}
       >
-        No minimum time. A short pause still counts as a choice to interrupt.
+        Even a short pause counts. You can skip the check-in.
       </ConfirmationDialog>
-
       <BottomSheet open={thoughtOpen} title="Keep the thought" onClose={() => setThoughtOpen(false)}>
-        <p className="mb-4 text-sm text-[var(--color-text-secondary)] leading-relaxed">
-          Optional. Your walk timer continues while this is open.
-          Save a short note only when it is safe to stop and use your phone.
+        <p className="mb-4 text-sm leading-relaxed text-[var(--color-text-secondary)]">
+          Your timer keeps going. {still ? "Write as much or as little as you like." : "Stop somewhere safe before typing."}
         </p>
-        <label className="block text-sm font-medium" htmlFor="walk-thought">
-          What came to mind?
-        </label>
+        <label className="block text-sm font-medium" htmlFor="walk-thought">What came to mind?</label>
         <textarea
           id="walk-thought"
-          rows={5}
+          rows={4}
           maxLength={2000}
           value={draftThought}
-          onChange={(e) => setDraftThought(e.target.value)}
-          placeholder="A thought, a feeling, or an idea…"
-          className="mt-2 w-full min-h-32 resize-y rounded-[var(--radius-md)] border border-[var(--color-control-border)] bg-[var(--color-surface)] px-4 py-3 text-base"
+          onChange={(event) => setDraftThought(event.target.value)}
+          placeholder="A thought, feeling or idea…"
+          className="mt-2 w-full rounded-[var(--radius-md)] border border-[var(--color-control-border)] p-3"
         />
-        <p className="mt-2 mb-5 text-xs text-[var(--color-text-muted)]">
-          Stored on this device. No recording or sharing.
+        <p className="mt-2 mb-4 text-sm text-[var(--color-text-muted)]">
+          {storageError ? "Storage issue. This note may be lost when you leave." : "Saved only in this browser on this device."}
         </p>
-        <PrimaryButton onClick={saveThought}>Save and return to my walk</PrimaryButton>
-        <div className="mt-2 flex justify-center">
-          <TextLink onClick={() => setThoughtOpen(false)}>Keep walking without saving</TextLink>
+        <PrimaryButton onClick={saveThought}>Save and return to my {noun}</PrimaryButton>
+        <div className="mt-2 text-center">
+          <TextLink onClick={() => setThoughtOpen(false)}>Go back without saving</TextLink>
         </div>
       </BottomSheet>
     </>

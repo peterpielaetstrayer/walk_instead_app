@@ -48,3 +48,7 @@ next-env.d.ts
 /public/swe-worker-*.js
 /public/swe-worker-*.js.map
 /public/fallback-*.js
+
+# Playwright local evidence
+/test-results/
+/playwright-report/

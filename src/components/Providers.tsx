@@ -1,8 +1,9 @@
 "use client";
 
+import { InstallProvider } from "./InstallPrompt";
 import { WalkStoreProvider } from "@/lib/walk-store";
 import type { ReactNode } from "react";
 
 export function Providers({ children }: { children: ReactNode }) {
-  return <WalkStoreProvider>{children}</WalkStoreProvider>;
+  return <InstallProvider><WalkStoreProvider>{children}</WalkStoreProvider></InstallProvider>;
 }

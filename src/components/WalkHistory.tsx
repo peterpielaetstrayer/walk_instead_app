@@ -1,80 +1,71 @@
-"use client";
-
 import Link from "next/link";
-import {
-  STATE_AFTER_LABELS,
-  TRIGGER_LABELS,
-  type WalkEvent,
-} from "@/lib/types";
+import { ChevronRight, Footprints, Leaf, NotebookPen } from "lucide-react";
+import type { WalkEvent } from "@/lib/types";
 import { formatDurationHuman, formatWalkDateTime } from "@/lib/format";
+import { recordedSeconds, type HistorySummary } from "@/lib/walk-logic";
+
+export function pauseDuration(walk: WalkEvent) {
+  const seconds = recordedSeconds(walk);
+  if (seconds == null) return null;
+  return formatDurationHuman(seconds);
+}
+
+export function pauseStatus(walk: WalkEvent) {
+  if (walk.status === "active") return "Open";
+  return walk.status === "completed" ? "Completed" : "Unfinished";
+}
+
+export function pauseTitle(walk: WalkEvent) {
+  return walk.mode === "still" ? "Pause in place" : "Walk";
+}
 
 export function WalkHistoryItem({ walk }: { walk: WalkEvent }) {
-  const duration =
-    walk.actualDurationSeconds != null
-      ? formatDurationHuman(walk.actualDurationSeconds)
-      : "In progress";
-
-  const trigger =
-    walk.trigger === "other" && walk.customTrigger
-      ? walk.customTrigger
-      : walk.trigger
-        ? TRIGGER_LABELS[walk.trigger]
-        : null;
-
-  const state = walk.stateAfter ? STATE_AFTER_LABELS[walk.stateAfter] : null;
-
-  const meta = [duration, trigger].filter(Boolean).join(" · ");
+  const Icon = walk.mode === "still" ? Leaf : Footprints;
+  const meta = [
+    pauseTitle(walk),
+    walk.isPractice && "Practice",
+    walk.status === "completed" ? pauseDuration(walk) : pauseStatus(walk),
+  ].filter(Boolean).join(" · ");
 
   return (
     <Link
-      href={`/history/${walk.id}`}
-      className="block rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3 hover:bg-white transition-colors min-h-16"
+      href={`/history?id=${encodeURIComponent(walk.id)}`}
+      prefetch={false}
+      className="flex min-h-20 items-center gap-3 rounded-sm py-4 transition-colors hover:bg-[var(--color-surface)]"
     >
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-[15px] font-medium">
-            {formatWalkDateTime(walk.startedAt)}
-          </p>
-          <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-            {meta}
-            {walk.isPractice ? " · Practice" : ""}
-            {walk.note ? " · Note" : ""}
-          </p>
-        </div>
-        {state && (
-          <span className="shrink-0 text-sm font-medium text-[var(--color-text-secondary)]">
-            {state}
-          </span>
-        )}
-      </div>
+      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[var(--color-primary-subtle)] text-[var(--color-primary)]">
+        <Icon aria-hidden size={19} strokeWidth={1.65} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-medium">{formatWalkDateTime(walk.startedAt)}</span>
+        <span className="mt-1 block text-sm text-[var(--color-text-secondary)]">{meta}</span>
+      </span>
+      {walk.note && (
+        <>
+          <NotebookPen aria-hidden className="shrink-0 text-[var(--color-text-muted)]" size={16} />
+          <span className="sr-only">Includes a note</span>
+        </>
+      )}
+      <ChevronRight aria-hidden className="shrink-0 text-[var(--color-primary)]" size={18} />
     </Link>
   );
 }
 
-export function WalkSummaryCard({
-  momentsInterrupted,
-  feelingLine,
-  pauseLine,
-  timeLine,
-}: {
-  momentsInterrupted: number;
-  feelingLine?: string;
-  pauseLine?: string;
-  timeLine?: string;
-}) {
+export function WalkSummaryCard({ summary }: { summary: HistorySummary }) {
+  const { momentsInterrupted, hasEnoughForChoiceSummary, choiceRoomCount, completedWithChoiceRoom } = summary;
+  if (!momentsInterrupted) return null;
+
   return (
-    <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
-      <p className="text-lg font-semibold leading-snug">
-        You have interrupted{" "}
-        <span className="text-[var(--color-primary)]">{momentsInterrupted}</span>{" "}
-        {momentsInterrupted === 1 ? "moment" : "moments"}.
+    <div className="mt-5 rounded-[var(--radius-lg)] bg-[var(--color-primary-subtle)] px-5 py-4">
+      <p className="text-base text-[var(--color-primary)]">
+        <span className="font-semibold">{momentsInterrupted}</span>{" "}
+        {momentsInterrupted === 1 ? "completed pause" : "completed pauses"}
       </p>
-      {(feelingLine || pauseLine || timeLine) && (
-        <ul className="mt-3 space-y-1.5 text-sm text-[var(--color-text-secondary)]">
-          {feelingLine && <li>{feelingLine}</li>}
-          {pauseLine && <li>{pauseLine}</li>}
-          {timeLine && <li>{timeLine}</li>}
-        </ul>
+      {hasEnoughForChoiceSummary && (
+        <p className="mt-2 text-[15px] leading-relaxed">
+          When asked about having more room to choose, you answered “Yes” or
+          “Somewhat” on {choiceRoomCount} of {completedWithChoiceRoom} check-ins.
+        </p>
       )}
     </div>
   );

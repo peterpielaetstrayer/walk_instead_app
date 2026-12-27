@@ -2,37 +2,26 @@
 
 import { useEffect } from "react";
 
-/**
- * Register the generated PWA worker without throwing if the browser blocks
- * service workers (private mode, enterprise policy, automated test).
- *
- * The older PWA plugin's auto-register path assumes registration always
- * returns a ServiceWorkerRegistration; our core online experience must not.
- */
 export function ServiceWorkerRegistration() {
   useEffect(() => {
     if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) {
       return;
     }
 
-    const register = () => {
+    // Begin preparing offline screens as soon as the app mounts. A blocked
+    // worker or failed update must leave the running app intact.
+    async function register() {
       try {
-        const attempt = navigator.serviceWorker.register("/sw.js", { scope: "/" });
-        Promise.resolve(attempt).catch(() => {
-          // Offline installation is unavailable; the active web app still works.
+        await navigator.serviceWorker.register("/sw.js", {
+          scope: "/",
+          updateViaCache: "none",
         });
       } catch {
-        // Registration may be blocked by the browser or site policy.
+        // Offline installation is optional.
       }
-    };
-
-    if (document.readyState === "complete") {
-      register();
-      return;
     }
 
-    window.addEventListener("load", register, { once: true });
-    return () => window.removeEventListener("load", register);
+    void register();
   }, []);
 
   return null;
