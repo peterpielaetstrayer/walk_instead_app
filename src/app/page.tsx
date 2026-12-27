@@ -33,9 +33,9 @@ function HomeContent() {
   return (
     <>
       <header className="brandbar">
-        <div className="flex items-center gap-2.5 text-[var(--color-primary)]">
+        <div className="flex min-w-0 items-center gap-2.5 text-[var(--color-primary)]">
           <AppIconMark size={33} />
-          <span className="editorial-heading font-medium text-[1.32rem] tracking-tight">Walk Instead</span>
+          <span className="editorial-heading font-medium text-[clamp(1.25rem,5.5vw,1.32rem)] tracking-tight">Walk Instead</span>
         </div>
         <nav className="flex" aria-label="My app">
           <Link href="/history" className="nav-icon" aria-label="History"><BookOpen aria-hidden size={21} /></Link>

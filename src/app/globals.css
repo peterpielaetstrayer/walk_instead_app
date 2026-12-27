@@ -118,15 +118,15 @@ main { min-width: 0; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: max(0.85rem, var(--safe-top)) 0.95rem 0.5rem 1.45rem;
+  padding: max(0.85rem, var(--safe-top)) 14px 0.5rem 22px;
   gap: 0.35rem;
 }
 .nav-icon {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: 44px;
+  height: 44px;
   color: var(--color-primary);
 }
 .nav-icon svg { stroke-width: 1.65; }
@@ -218,5 +218,20 @@ main { min-width: 0; }
   .session > div:last-child { margin-top: 0; }
   .checkin label { min-height: 2.875rem; padding-block: .5rem; }
   .checkin details { margin-top: .15rem; }
-  .checkin details summary { min-height: 2.75rem; padding-block: .55rem; }
+  .checkin details summary { min-height: 44px; padding-block: .55rem; }
+}
+/* Let large type reflow without squeezing adjacent navigation targets. */
+@media (max-width: 360px) {
+  .brandbar { padding-inline: 14px 8px; }
+  .brandbar > div { gap: 8px; }
+  .brandbar > div > span { font-size: 1.125rem; line-height: 1.12; }
+}
+@media (max-width: 420px) {
+  .home-actions { padding-inline: clamp(18px, 7vw, 32px); }
+  .main-action { padding-inline: 14px; gap: 10px; border-radius: 32px; }
+  .modal-backdrop { padding-inline: 10px; }
+  .modal-backdrop [role="dialog"] { padding-inline: 18px; }
+  .modal-backdrop [role="dialog"] button { padding-inline: 12px; }
+  .timer-readout { font-size: min(4.5rem, 21vw); }
+  .timer-readout.long { font-size: min(4rem, 14vw); }
 }

@@ -101,3 +101,24 @@ test("when storage is unavailable the app warns and still permits a pause", asyn
   await tap(page, "Skip check-in");
   await expect(page.getByRole("button", { name: "Return to my day" })).toBeVisible();
 });
+
+test("small phones at double text size keep the main controls on screen horizontally", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Begin walking" })).toBeVisible();
+  await page.evaluate(async () => {
+    document.documentElement.style.fontSize = "200%";
+    await document.fonts.ready;
+  });
+  const fits = () => page.evaluate(() =>
+    document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+  );
+  expect(await fits()).toBe(true);
+  await tap(page, "Begin walking");
+  await tap(page, "Save a thought");
+  await page.setViewportSize({ width: 568, height: 280 });
+  await page.getByRole("textbox").fill("Blue mug");
+  expect(await fits()).toBe(true);
+  await tap(page, "Save and return to my walk");
+  await expect(page.getByRole("button", { name: "Edit saved thought" })).toBeVisible();
+});
