@@ -33,6 +33,7 @@ function SettingsContent() {
   const [preset, setPreset] = useState<IntentionPreset | "">("");
   const [customText, setCustomText] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmExport, setConfirmExport] = useState(false);
   const [exportMessage, setExportMessage] = useState("");
   const moment = intention?.preset === "other" ? intention.customText : intention?.preset || intention?.customText;
 
@@ -58,6 +59,7 @@ function SettingsContent() {
   };
 
   const handleExport = () => {
+    setConfirmExport(false);
     try {
       const blob = new Blob([exportJson()], { type: "application/json" });
       const url = URL.createObjectURL(blob);
@@ -131,15 +133,23 @@ function SettingsContent() {
             Data and privacy
           </h2>
           <p className={`mt-3 ${paragraph}`}>
-            Sessions and notes stay in this browser with no account or cloud sync.
-            Anyone using this browser can read them.
+            Walk Instead saves your sessions, notes and settings in this browser on this device.
+            Anyone using this browser can read them. There’s no account or cloud sync.
+          </p>
+          <p className={`mt-3 ${paragraph}`}>
+            The app has no usage analytics. When you’re online, the hosting provider may log
+            your IP address and page requests. Older bookmarks may send a session ID.
+            Your browser history can include session links.
           </p>
           <p className={`mt-3 ${paragraph}`}>
             Clearing site data or removing the app can erase your history.
-            An export includes your notes and settings in plain text.
+            You can download a copy for your records, but the app can’t restore it.
           </p>
           <div className="mt-5">
-            <SecondaryButton onClick={handleExport}>
+            <SecondaryButton aria-haspopup="dialog" onClick={() => {
+              setExportMessage("");
+              setConfirmExport(true);
+            }}>
               <Download aria-hidden size={17} /> Export data as JSON
             </SecondaryButton>
             <p className={`mt-2 ${paragraph}`} role="status">{exportMessage}</p>
@@ -175,6 +185,13 @@ function SettingsContent() {
             </p>
           </div>
         </details>
+
+        <a
+          href="/third-party-notices.txt"
+          className="mt-2 inline-flex min-h-12 items-center self-start rounded-md text-[15px] font-medium text-[var(--color-primary)] underline underline-offset-4"
+        >
+          Third-party licenses
+        </a>
       </Screen>
 
       <ConfirmationDialog
@@ -211,6 +228,9 @@ function SettingsContent() {
             In your own words
             <input
               type="text"
+              autoComplete="off"
+              autoCorrect="off"
+              spellCheck={false}
               value={customText}
               onChange={(event) => setCustomText(event.target.value)}
               className={field}
@@ -220,6 +240,22 @@ function SettingsContent() {
           </label>
         )}
         <p className="mt-3">I’ll pause before deciding what to do next.</p>
+      </ConfirmationDialog>
+
+      <ConfirmationDialog
+        open={confirmExport}
+        title="Download your private data?"
+        onClose={() => setConfirmExport(false)}
+        actions={
+          <>
+            <SecondaryButton onClick={() => setConfirmExport(false)}>Cancel</SecondaryButton>
+            <PrimaryButton onClick={handleExport}>Download JSON file</PrimaryButton>
+          </>
+        }
+      >
+        Anyone with the file can read your sessions, notes and settings in plain text.
+        Save it somewhere private. Deleting data in the app leaves downloaded copies intact.
+        Walk Instead can’t restore data from this file.
       </ConfirmationDialog>
 
       <ConfirmationDialog

@@ -1,6 +1,6 @@
 # Walk Instead · Private mobile beta
 
-**Question** · Would someone use Walk Instead again when they could simply take a walk or pause on their own?
+**Question** · After trying the app, can someone recognize a moment to pause and decide for themselves, with or without the app?
 
 ## Before inviting anyone
 
@@ -27,8 +27,19 @@ After approval, invite 10–20 adults to opt in for two to four weeks. No daily 
 
 ## Feedback and exit
 
-Ask what prompted a return, what got in the way, whether the pause gave more room to choose and whether they would use the app again over pausing independently. Ask why. Accept “I never opened it again.”
+Ask only if the volunteer agreed to follow-up. They can skip any question.
 
-Collect only voluntary feedback. Avoid screenshots, exports and personal histories. Explain who will see replies and when they will be deleted before collecting them. To leave, stop using the app. To erase local records, choose Settings → Delete all data → Delete everything. Remove any exported files separately.
+- Since trying Walk Instead, did you notice a moment when you wanted to pause? “No opportunity” is a useful answer.
+- If so, did you pause on your own, open the app, do something else, or go on as usual?
+- What helped or got in the way? There is no need to describe the situation.
+- Would you want to keep the app available? Why or why not?
 
-Report counts of volunteers, respondents and unprompted repeat users separately. Distinguish stated interest from actual reuse. Summarize reasons for choosing the app or walking independently. If most use ends with the guided task, revisit the value of opening the app before expanding. Review results and unresolved issues with the owner before any wider release.
+Collect only voluntary feedback. Avoid screenshots, exports, session links and personal histories. Explain who will see replies and when they will be deleted before collecting them. To leave, stop using the app. To erase local records, choose Settings → Delete all data → Delete everything. Remove any exported files separately.
+
+Keep counts of testers, respondents, missing responses and people who had no opportunity to try a pause separate. Record voluntary reuse and independent pauses separately. A person may report both. Distinguish a helpful independent pause from someone who stopped because the tool was hard to use or unhelpful. An uninstall or a missing reply tells us neither. Do not infer clinical benefit or cause from this trial. Review results and unresolved issues with the owner before any wider release.
+
+## Installed update check
+
+Use an isolated test origin and fictional records. Load the older version online, save a note and leave a timer running. Switch the test origin to the candidate, open it online and check Settings → Add to home screen (or Installation and offline use). Wait for confirmation that the main screens are ready. If another tab is open, finish any edits, close the other copy and bring the updated app back to the foreground. Do not uninstall or clear site data.
+
+Confirm the original note, timer and legacy check-in are intact. In airplane mode, finish the pause, reopen History and check the saved note. Confirm that deleting this test session leaves unrelated records intact. Report the device, browser version and failing step without including notes or links to sessions.

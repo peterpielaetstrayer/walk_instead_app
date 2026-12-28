@@ -161,7 +161,15 @@ export function WalkDetailContent({ id }: { id: string }) {
         {trigger === "other" && (
           <label className="mt-3 block">
             In your own words (optional)
-            <input className={field} value={custom} onChange={(event) => setCustom(event.target.value)} maxLength={80} />
+            <input
+              className={field}
+              value={custom}
+              onChange={(event) => setCustom(event.target.value)}
+              maxLength={80}
+              autoComplete="off"
+              autoCorrect="off"
+              spellCheck={false}
+            />
           </label>
         )}
       </ConfirmationDialog>
@@ -186,6 +194,9 @@ export function WalkDetailContent({ id }: { id: string }) {
           Anyone using this browser can see your note.
           <textarea
             className={`${field} max-h-[30dvh] resize-y`}
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
             rows={4}
             value={note}
             onChange={(event) => setNote(event.target.value)}

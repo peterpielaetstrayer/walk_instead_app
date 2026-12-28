@@ -16,11 +16,11 @@ export function SectionNav({ page }: { page: "history" | "detail" | "settings" }
       aria-label="Walk Instead"
       className="flex flex-wrap items-center justify-between gap-1 px-3 pt-[max(0.75rem,var(--safe-top))] pb-2"
     >
-      <Link href={backToHistory ? "/history" : "/"} className={link}>
+      <Link prefetch={false} href={backToHistory ? "/history" : "/"} className={link}>
         <ArrowLeft aria-hidden size={18} />
         {backToHistory ? "History" : "Home"}
       </Link>
-      <Link href={next.href} className={link}>
+      <Link prefetch={false} href={next.href} className={link}>
         <next.Icon aria-hidden size={17} />
         {next.label}
       </Link>

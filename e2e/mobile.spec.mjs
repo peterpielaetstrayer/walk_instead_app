@@ -31,7 +31,7 @@ test("touch: pause in place, rate the choice and reopen its history", async ({ p
   await tap(page, "Return to my day");
   await page.getByRole("link", { name: "History" }).tap();
   await page.getByRole("link", { name: /Pause in place/ }).tap();
-  await expect(page).toHaveURL(/history\?id=/);
+  await expect(page).toHaveURL(/session#id=/);
   await page.reload();
   await expect(page.getByRole("heading", { name: "Pause in place" })).toBeVisible();
   await expect(page.getByText("Somewhat", { exact: true })).toBeVisible();
@@ -46,7 +46,7 @@ test("touch: start fresh, preserve the stale note and delete its legacy draft", 
   await page.getByRole("link", { name: /Unfinished/ }).tap();
   await expect(page.getByText("Unknown", { exact: true })).toBeVisible();
   await expect(page.getByText("Before stepping away")).toBeVisible();
-  const draft = "walk-instead:reflection-draft:" + new URL(page.url()).searchParams.get("id");
+  const draft = "walk-instead:reflection-draft:" + new URLSearchParams(new URL(page.url()).hash.slice(1)).get("id");
   expect(await page.evaluate(key => sessionStorage.getItem(key), draft)).toBe("Old draft");
   await tap(page, "Delete session");
   await tap(page, "Delete");
@@ -71,8 +71,9 @@ test("export is readable and Delete all data clears only this app’s records", 
   await returnAfter(page, 1);
   await page.goto("/settings");
   await page.evaluate(() => sessionStorage.setItem("unrelated-pref", "preserve"));
-  const download = page.waitForEvent("download");
   await tap(page, "Export data as JSON");
+  const download = page.waitForEvent("download");
+  await tap(page, "Download JSON file");
   const file = await download;
   const parts = [];
   for await (const part of await file.createReadStream()) parts.push(part);

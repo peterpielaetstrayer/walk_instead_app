@@ -38,8 +38,8 @@ function HomeContent() {
           <span className="editorial-heading font-medium text-[clamp(1.25rem,5.5vw,1.32rem)] tracking-tight">Walk Instead</span>
         </div>
         <nav className="flex" aria-label="My app">
-          <Link href="/history" className="nav-icon" aria-label="History"><BookOpen aria-hidden size={21} /></Link>
-          <Link href="/settings" className="nav-icon" aria-label="Settings"><Settings aria-hidden size={21} /></Link>
+          <Link prefetch={false} href="/history" className="nav-icon" aria-label="History"><BookOpen aria-hidden size={21} /></Link>
+          <Link prefetch={false} href="/settings" className="nav-icon" aria-label="Settings"><Settings aria-hidden size={21} /></Link>
         </nav>
       </header>
       <main className="home text-center flex flex-1 flex-col">
@@ -76,7 +76,7 @@ function HomeContent() {
           )}
           {stale && (
             <p className="text-sm text-[var(--color-text-secondary)]">
-              <Link href="/walk" className="inline-flex min-h-11 items-center underline underline-offset-4">
+              <Link prefetch={false} href="/walk" className="inline-flex min-h-11 items-center underline underline-offset-4">
                 Review your unfinished {activeWalk?.mode === "still" ? "pause" : "walk"}
               </Link>
             </p>

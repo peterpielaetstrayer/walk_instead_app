@@ -4,6 +4,8 @@
 
 A mobile web app for putting a short pause between an impulse and a decision. Start a walk or pause in place without signing in. Finish at any time, optionally save a thought or answer a check-in, then decide what to do next.
 
+The aim is to make the pause easy to practice without the app. There are no streaks, sign-in requirements or paid features.
+
 **Stage** · Candidate for private testing. See the [mobile beta guide](docs/MOBILE_BETA.md) for physical-device checks, consent and evaluation. This guide proposes a test. Sharing a build, inviting people and releasing publicly each require approval.
 
 ## Run locally
@@ -36,7 +38,17 @@ Playwright starts the production server on port 3000. For manual testing, run `n
 - Next.js App Router, TypeScript, Tailwind, local fonts and Lucide icons.
 - Home starts or resumes a session. The timer uses timestamps. After six hours, an unfinished session can be reviewed or left behind without counting that gap as time spent walking.
 - Settings includes 5, 10, 15 and 20 minute defaults, an optional intention, installation help, export and deletion. The old `/onboarding` link redirects there.
-- History opens details at `/history?id=…`. Older `/history/[id]` links remain supported.
+- History uses `/session#id=…` so new session identifiers stay in the fragment. Legacy `/history?id=…` and `/history/[id]` links remain supported and can send an ID to the host.
 - The browser stores records under `walk-instead:v1`. Older records without a mode are walks. The new `choiceRoom` answer stays separate from earlier `usefulPause` answers. Skipped ratings are excluded from the response count.
 
 There is no account or cloud sync. Anyone using the same browser profile may see notes. Browser cleanup or uninstalling can erase records. Exported JSON contains plain text and must be managed separately. Use fictional data for checks.
+
+## Privacy during testing
+
+Use fictional notes. Keep screenshots, exports, session links, browser storage and personal details out of public issues, commits and test artifacts. An export can be read by anyone who has the file. The app cannot import it. For details on hosting metadata and older bookmarks, see Settings → Data and privacy.
+
+## Licensing status
+
+No project-wide open-source license has been adopted. Review access to this repository does not grant permission to use the Walk Instead name or artwork as your own brand. Existing third-party terms and rights under the hosting platform’s terms still apply.
+
+[Third-party notices](public/third-party-notices.txt) are also available in Settings. Recheck the notices whenever shipped dependencies, fonts or icons change.

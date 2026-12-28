@@ -1,7 +1,8 @@
 "use client";
 
 import { Suspense, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { useSessionId } from "@/lib/useSessionId";
 import { HydrationGate } from "@/components/HydrationGate";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { PrimaryButton, TextLink } from "@/components/Buttons";
@@ -13,10 +14,14 @@ export default function ReflectionPage() {
 }
 
 function ReflectionContent() {
+  const id = useSessionId() ?? "";
+  return <ReflectionEditor key={id} id={id} />;
+}
+
+// Navigating between saved links must never move a draft to another record.
+function ReflectionEditor({ id }: { id: string }) {
   const router = useRouter();
-  const params = useSearchParams();
   const { getWalk, updateWalk } = useWalkStore();
-  const id = params.get("id") ?? "";
   const walk = getWalk(id);
   // Keep unsubmitted text in the editor only. No second copy in session storage.
   const [note, setNote] = useState(walk?.note ?? "");
@@ -26,7 +31,7 @@ function ReflectionContent() {
       <PrimaryButton className="mt-6" onClick={() => router.replace("/")}>Return home</PrimaryButton>
     </Screen>;
   }
-  const close = () => router.replace(`/choice?id=${encodeURIComponent(id)}`);
+  const close = () => router.replace(`/choice#id=${encodeURIComponent(id)}`);
   const save = () => {
     updateWalk(id, { note: note.trim() || undefined });
     close();
@@ -39,6 +44,7 @@ function ReflectionContent() {
       <label className="mt-6 block">
         <span className="sr-only">Reflection note</span>
         <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={6}
+          autoComplete="off" autoCorrect="off" spellCheck={false}
           maxLength={Math.max(2000, walk.note?.length ?? 0)}
           className="w-full rounded-[var(--radius-md)] border border-[var(--color-control-border)] bg-[var(--color-surface)] p-4" />
       </label>

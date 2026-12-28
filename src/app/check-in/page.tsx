@@ -1,7 +1,8 @@
 "use client";
 
 import { Suspense, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { useSessionId } from "@/lib/useSessionId";
 import { HydrationGate } from "@/components/HydrationGate";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { PrimaryButton, TextLink } from "@/components/Buttons";
@@ -17,10 +18,14 @@ export default function CheckInPage() {
 const question = "Did this pause give you more room to choose?";
 
 function CheckInContent() {
+  const { activeWalk } = useWalkStore();
+  const id = useSessionId() ?? activeWalk?.id;
+  return <CheckInForm key={id} id={id} />;
+}
+
+function CheckInForm({ id }: { id?: string }) {
   const router = useRouter();
-  const params = useSearchParams();
-  const { getWalk, activeWalk, completeWalkCheckIn, endActiveWalkForCheckIn } = useWalkStore();
-  const id = params.get("id") ?? activeWalk?.id;
+  const { getWalk, completeWalkCheckIn, endActiveWalkForCheckIn } = useWalkStore();
   const walk = id ? getWalk(id) : undefined;
   const [stateAfter, setStateAfter] = useState<StateAfter | undefined>(walk?.stateAfter);
   const [choiceRoom, setChoiceRoom] = useState<UsefulPause | undefined>(walk?.choiceRoom);
@@ -33,7 +38,7 @@ function CheckInContent() {
   const next = (skip: boolean) => {
     if (!skip) completeWalkCheckIn(walk.id, { stateAfter, choiceRoom });
     else if (walk.status === "active") endActiveWalkForCheckIn(walk.id);
-    router.replace(`/choice?id=${encodeURIComponent(walk.id)}`);
+    router.replace(`/choice#id=${encodeURIComponent(walk.id)}`);
   };
 
   return <>

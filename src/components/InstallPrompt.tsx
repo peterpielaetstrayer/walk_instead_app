@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ChevronDown, Smartphone } from "lucide-react";
 import { SecondaryButton } from "./Buttons";
+import { useOfflineReady } from "./ServiceWorkerRegistration";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -53,15 +54,9 @@ export function InstallProvider({ children }: { children: ReactNode }) {
   </InstallContext.Provider>;
 }
 
-function subscribeWorker(update: () => void) {
-  const sw = navigator.serviceWorker;
-  sw?.addEventListener("controllerchange", update);
-  return () => sw?.removeEventListener("controllerchange", update);
-}
-
 export function InstallPrompt() {
   const standalone = useSyncExternalStore(subscribeDisplayMode, isStandalone, () => false);
-  const offline = useSyncExternalStore(subscribeWorker, () => Boolean(navigator.serviceWorker?.controller), () => false);
+  const offline = useOfflineReady();
   const { installed, prompt, clear } = useContext(InstallContext);
   const [failed, setFailed] = useState(false);
 
@@ -99,7 +94,7 @@ export function InstallPrompt() {
         )}
         <p>
           <strong>Offline</strong> · {offline ? "The main screens are ready for offline use in this browser."
-            : "Open the app online first. Wait for offline setup to finish. Some browsers may block it."}
+            : "Stay online until setup finishes. If an update is pending, save your notes, close other Walk Instead tabs and reopen the app. Some browsers block offline use."}
         </p>
       </div>
     </details>

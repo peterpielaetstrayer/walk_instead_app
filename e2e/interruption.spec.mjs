@@ -29,10 +29,10 @@ test("save a thought and finish early without getting stuck in a loading screen"
   const confirmation = page.getByRole("dialog", { name: "Finish this walk?" });
   await expect(confirmation).toBeVisible();
   await confirmation.getByRole("button", { name: "Finish now" }).click();
-  await expect(page).toHaveURL(/\/check-in\?id=/);
+  await expect(page).toHaveURL(/\/check-in#id=/);
   await expect(page.getByRole("heading", { name: "Did this pause give you more room to choose?" })).toBeVisible();
   await page.getByRole("button", { name: "Skip check-in" }).click();
-  await expect(page).toHaveURL(/\/choice\?id=/);
+  await expect(page).toHaveURL(/\/choice#id=/);
   await expect(page.getByRole("heading", { name: "What feels right now?" })).toBeVisible();
 
   // The captured thought and completed (unrated) walk survive navigation.

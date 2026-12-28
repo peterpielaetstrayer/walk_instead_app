@@ -29,7 +29,7 @@ export function WalkHistoryItem({ walk }: { walk: WalkEvent }) {
 
   return (
     <Link
-      href={`/history?id=${encodeURIComponent(walk.id)}`}
+      href={`/session#id=${encodeURIComponent(walk.id)}`}
       prefetch={false}
       className="flex min-h-20 items-center gap-3 rounded-sm py-4 transition-colors hover:bg-[var(--color-surface)]"
     >

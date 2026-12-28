@@ -1,7 +1,8 @@
 "use client";
 
 import { Suspense } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { useSessionId } from "@/lib/useSessionId";
 import { ArrowRight, PenLine } from "lucide-react";
 import { HydrationGate } from "@/components/HydrationGate";
 import { ScreenHeader } from "@/components/ScreenHeader";
@@ -16,9 +17,9 @@ export default function ChoicePage() {
 
 function ChoiceContent() {
   const router = useRouter();
-  const params = useSearchParams();
+  const sessionId = useSessionId();
   const { getWalk, startWalk, activeWalk } = useWalkStore();
-  const walk = getWalk(params.get("id") ?? "");
+  const walk = getWalk(sessionId ?? "");
   const home = () => router.replace("/");
   if (!walk || walk.status !== "completed") {
     return <Screen className="justify-center">
@@ -43,7 +44,7 @@ function ChoiceContent() {
         <SecondaryButton onClick={anotherPause} className="min-h-14">
           {activeWalk ? "Resume current pause" : walk.mode === "still" ? "Pause in place again" : "Take another walk"}
         </SecondaryButton>
-        <TextLink className="inline-flex items-center gap-2" onClick={() => router.push(`/reflection?id=${encodeURIComponent(walk.id)}`)}>
+        <TextLink className="inline-flex items-center gap-2" onClick={() => router.push(`/reflection#id=${encodeURIComponent(walk.id)}`)}>
           <PenLine size={17} aria-hidden />{walk.note ? "Edit saved thought" : "Save a thought"}
         </TextLink>
       </div>

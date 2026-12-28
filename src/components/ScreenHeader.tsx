@@ -32,6 +32,7 @@ export function ScreenHeader({
     </button>
   ) : backHref ? (
     <Link
+      prefetch={false}
       href={backHref}
       className="inline-flex h-11 w-11 items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-text)] hover:bg-white"
       aria-label="Go back"
@@ -73,6 +74,7 @@ export function ScreenHeader({
           </button>
         ) : (
           <Link
+            prefetch={false}
             href={menuHref}
             className="inline-flex h-11 w-11 items-center justify-center rounded-[var(--radius-sm)] text-[var(--color-text)] hover:bg-white"
             aria-label="Settings"

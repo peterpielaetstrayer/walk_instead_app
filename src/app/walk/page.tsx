@@ -51,7 +51,7 @@ function Session() {
   const minutes = Math.round(activeWalk.targetDurationSeconds / 60);
   const goCheckIn = () => {
     endActiveWalkForCheckIn(activeWalk.id);
-    router.replace(`/check-in?id=${encodeURIComponent(activeWalk.id)}`);
+    router.replace(`/check-in#id=${encodeURIComponent(activeWalk.id)}`);
   };
   const openThought = () => {
     setDraftThought(activeWalk.note ?? "");
@@ -145,6 +145,9 @@ function Session() {
         <label className="block text-sm font-medium" htmlFor="walk-thought">What came to mind?</label>
         <textarea
           id="walk-thought"
+          autoComplete="off"
+          autoCorrect="off"
+          spellCheck={false}
           rows={4}
           maxLength={2000}
           value={draftThought}
