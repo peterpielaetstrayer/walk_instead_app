@@ -6,7 +6,9 @@ A mobile web app for putting a short pause between an impulse and a decision. St
 
 The aim is to make the pause easy to practice without the app. There are no streaks, sign-in requirements or paid features.
 
-**Stage** · Candidate for private testing. See the [mobile beta guide](docs/MOBILE_BETA.md) for physical-device checks, consent and evaluation. This guide proposes a test. Sharing a build, inviting people and releasing publicly each require approval.
+**Web release** · [Walk Instead v0.2](https://walk-instead-app.vercel.app/) is live. Sessions stay in this browser on this device. The [mobile beta guide](docs/MOBILE_BETA.md) describes the remaining physical-device checks and a proposed voluntary pilot.
+
+If you already have the home-screen app, open it online. If the previous version stays visible, save your work, close all Walk Instead windows and reopen. In Settings, expand **Installation and offline use** (or **Add to home screen**) to check offline readiness. Keep the app installed and preserve site data to retain local history.
 
 ## Run locally
 
