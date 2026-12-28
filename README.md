@@ -2,142 +2,53 @@
 
 **Walk first. Decide afterward.**
 
-Walk Instead is a lightweight behavioral-interruption PWA for cravings, spirals, scrolling loops, avoidance, and other automatic patterns. It does not prescribe the final decision — it helps create a pause by encouraging a short walk first.
+A mobile web app for putting a short pause between an impulse and a decision. Start a walk or pause in place without signing in. Finish at any time, optionally save a thought or answer a check-in, then decide what to do next.
 
-Core loop: **Notice → Press → Walk → Return → Decide**
+The aim is to make the pause easy to practice without the app. There are no streaks, sign-in requirements or paid features.
 
-## Product principle
+**Stage** · Candidate for private testing. See the [mobile beta guide](docs/MOBILE_BETA.md) for physical-device checks, consent and evaluation. This guide proposes a test. Sharing a build, inviting people and releasing publicly each require approval.
 
-You do not have to resolve everything right now. Start moving first.
+## Run locally
 
-This is not a fitness tracker, sobriety program, clinical mental-health product, emergency service, AI therapist, social network, or streak/habit game.
+Use Node.js 22 and npm.
 
-## Stack
-
-- Next.js 16 (App Router) + TypeScript
-- Tailwind CSS v4
-- Inter via `next/font`
-- LocalStorage (versioned) for persistence
-- `@ducanh2912/next-pwa` for service worker / offline
-- Vitest for unit tests
-- `lucide-react` for sparse icons
-
-No backend, auth, database, analytics, or paid services.
-
-## Local setup
-
-```bash
-npm install
+```sh
+npm ci
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+Open [localhost:3000](http://localhost:3000). Stop the development server before testing the production build.
 
-## Production build
+## Verify the candidate
 
-```bash
+```sh
+npm run lint
+npm run typecheck
+npm test
 npm run build
-npm start
+npx playwright install chromium webkit
+npx playwright test
+WALK_WEBKIT=1 npx playwright test
 ```
 
-Production build uses webpack (`next build --webpack`) so the PWA service worker can compile. Dev uses Turbopack.
+Playwright starts the production server on port 3000. For manual testing, run `npm start` after building. The production build uses webpack and a service worker. Verify installation and offline use on an approved HTTPS preview with real phones.
 
-## Scripts
+## How it works
 
-| Command | Purpose |
-|---------|---------|
-| `npm run dev` | Development server |
-| `npm run build` | Production build (+ PWA worker) |
-| `npm start` | Serve production build |
-| `npm run lint` | ESLint |
-| `npm run typecheck` | TypeScript (`tsc --noEmit`) |
-| `npm test` | Vitest unit tests |
+- Next.js App Router, TypeScript, Tailwind, local fonts and Lucide icons.
+- Home starts or resumes a session. The timer uses timestamps. After six hours, an unfinished session can be reviewed or left behind without counting that gap as time spent walking.
+- Settings includes 5, 10, 15 and 20 minute defaults, an optional intention, installation help, export and deletion. The old `/onboarding` link redirects there.
+- History uses `/session#id=…` so new session identifiers stay in the fragment. Legacy `/history?id=…` and `/history/[id]` links remain supported and can send an ID to the host.
+- The browser stores records under `walk-instead:v1`. Older records without a mode are walks. The new `choiceRoom` answer stays separate from earlier `usefulPause` answers. Skipped ratings are excluded from the response count.
 
-## Architecture
+There is no account or cloud sync. Anyone using the same browser profile may see notes. Browser cleanup or uninstalling can erase records. Exported JSON contains plain text and must be managed separately. Use fictional data for checks.
 
-```
-src/
-  app/                 # Routes (pages)
-  components/          # Shell, buttons, timer, dialogs, selectors
-  lib/
-    types.ts           # WalkEvent, UserSettings, tokens
-    storage.ts         # Versioned localStorage + validation
-    walk-logic.ts      # Timer, recovery, summaries
-    walk-store.tsx     # Client state provider
-    format.ts          # Duration / date display
-docs/
-  IMPLEMENTATION_PLAN.md
-  PRODUCT_DECISIONS.md
-public/
-  manifest.webmanifest
-  icons/               # SVG + raster PWA icons
-```
+## Privacy during testing
 
-## Routes
+Use fictional notes. Keep screenshots, exports, session links, browser storage and personal details out of public issues, commits and test artifacts. An export can be read by anyone who has the file. The app cannot import it. For details on hosting metadata and older bookmarks, see Settings → Data and privacy.
 
-| Route | Screen |
-|-------|--------|
-| `/` | Home — **WALK INSTEAD** |
-| `/onboarding` | First-use (4 steps) |
-| `/walk` | Active timer + recovery |
-| `/check-in` | Post-walk state |
-| `/reflection` | Optional note |
-| `/history` | Summaries + list |
-| `/history/[id]` | Event detail / edit / delete |
-| `/settings` | Intention, privacy, safety, data |
-| `/offline` | Offline fallback |
+## Licensing status
 
-## Local data model
+No project-wide open-source license has been adopted. Review access to this repository does not grant permission to use the Walk Instead name or artwork as your own brand. Existing third-party terms and rights under the hosting platform’s terms still apply.
 
-Stored under `walk-instead:v1`:
-
-- `WalkEvent` — id, timestamps, duration, status, practice flag, optional trigger / stateAfter / usefulPause / note
-- `UserSettings` — onboarding, implementation intention, default duration (600s)
-
-Reads are validated; corrupt or foreign-version data falls back safely. Schema version supports future migration.
-
-## Timer recovery
-
-Elapsed time is always `now - startedAt`. A visual interval updates the UI only. Refresh, sleep, lock, or reopen recovers the same active event. Pressing **Walk Instead** while an active walk exists resumes it (no duplicates). Active walks older than **6 hours** show a neutral unfinished-walk recovery dialog.
-
-## PWA behavior
-
-- Web app manifest + theme/background colors
-- Standalone display
-- Custom blue icon (path / forward-movement mark)
-- Service worker in production builds caches the central flow for offline use after first visit
-- Install UI uses `beforeinstallprompt` when available; otherwise honest platform guidance (especially iOS Safari)
-
-## Privacy
-
-- No account
-- All walks and notes stay on-device
-- Export JSON / delete all from Settings
-- Nothing is sent to analytics in this prototype
-
-## Accessibility
-
-- Semantic structure, focus states, ≥44px targets
-- Keyboard-operable dialogs with Escape / focus return
-- Timer does not announce every second
-- `prefers-reduced-motion` respected
-- Zoom not disabled
-- Outcome colors are paired with text labels (not color-only)
-
-## Known prototype limitations
-
-- No cross-device sync
-- Install prompt availability varies by browser
-- Offline requires a prior successful visit/build with SW registered
-- No voice notes (deferred)
-- No end-to-end browser automation in CI yet (unit coverage for core logic)
-- Storage unavailable modes keep an in-memory session only
-
-## Deferred features
-
-- Consent-based anonymous product analytics hooks
-- Optional duration presets beyond 10 minutes
-- Richer migration tooling / import JSON
-- Native wrappers (only if product validation warrants them)
-
-See `docs/PRODUCT_DECISIONS.md` for why the product is shaped this way.
+[Third-party notices](public/third-party-notices.txt) are also available in Settings. Recheck the notices whenever shipped dependencies, fonts or icons change.

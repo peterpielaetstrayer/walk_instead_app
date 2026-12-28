@@ -48,3 +48,15 @@ next-env.d.ts
 /public/swe-worker-*.js
 /public/swe-worker-*.js.map
 /public/fallback-*.js
+
+# Playwright local evidence
+/test-results/
+/playwright-report/
+
+# Keep personal records and local credentials out of source control.
+walk-instead-export*.json
+walk-instead-backup*
+*.key
+*.p12
+*.pfx
+*.mobileprovision

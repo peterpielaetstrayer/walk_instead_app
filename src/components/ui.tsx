@@ -44,7 +44,7 @@ export function SafetyNote({ className = "" }: { className?: string }) {
     <p
       className={`text-center text-[13px] leading-relaxed text-[var(--color-text-muted)] ${className}`}
     >
-      Only walk when it is safe and appropriate for you.
+      Walk only when it’s safe to do so.
     </p>
   );
 }

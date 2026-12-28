@@ -1,130 +1,65 @@
 "use client";
 
 import { Suspense, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
+import { useSessionId } from "@/lib/useSessionId";
 import { HydrationGate } from "@/components/HydrationGate";
 import { ScreenHeader } from "@/components/ScreenHeader";
-import { PrimaryButton, SecondaryButton, TextLink } from "@/components/Buttons";
-import {
-  OutcomeSelector,
-  UsefulPauseSelector,
-} from "@/components/Selectors";
+import { PrimaryButton, TextLink } from "@/components/Buttons";
+import { Rating } from "@/components/Selectors";
 import { Screen } from "@/components/ui";
 import { useWalkStore } from "@/lib/walk-store";
-import type { StateAfter, UsefulPause } from "@/lib/types";
+import { STATE_AFTER_LABELS, USEFUL_PAUSE_LABELS, type StateAfter, type UsefulPause } from "@/lib/types";
 
 export default function CheckInPage() {
-  return (
-    <HydrationGate>
-      <Suspense
-        fallback={
-          <div className="flex flex-1 items-center justify-center">
-            <p className="text-sm text-[var(--color-text-muted)]">Loading…</p>
-          </div>
-        }
-      >
-        <CheckInContent />
-      </Suspense>
-    </HydrationGate>
-  );
+  return <HydrationGate><Suspense fallback={null}><CheckInContent /></Suspense></HydrationGate>;
 }
 
+const question = "Did this pause give you more room to choose?";
+
 function CheckInContent() {
+  const { activeWalk } = useWalkStore();
+  const id = useSessionId() ?? activeWalk?.id;
+  return <CheckInForm key={id} id={id} />;
+}
+
+function CheckInForm({ id }: { id?: string }) {
   const router = useRouter();
-  const params = useSearchParams();
-  const { getWalk, completeWalkCheckIn, activeWalk } = useWalkStore();
-
-  const id = params.get("id") ?? activeWalk?.id;
+  const { getWalk, completeWalkCheckIn, endActiveWalkForCheckIn } = useWalkStore();
   const walk = id ? getWalk(id) : undefined;
-
-  const [stateAfter, setStateAfter] = useState<StateAfter | undefined>(
-    () => walk?.stateAfter,
-  );
-  const [usefulPause, setUsefulPause] = useState<UsefulPause | undefined>(
-    () => walk?.usefulPause,
-  );
-
-  if (!id || !walk) {
-    return (
-      <Screen className="justify-center">
-        <p className="text-[var(--color-text-secondary)]">
-          This walk could not be found.
-        </p>
-        <PrimaryButton className="mt-6" onClick={() => router.push("/")}>
-          Back home
-        </PrimaryButton>
-      </Screen>
-    );
+  const [stateAfter, setStateAfter] = useState<StateAfter | undefined>(walk?.stateAfter);
+  const [choiceRoom, setChoiceRoom] = useState<UsefulPause | undefined>(walk?.choiceRoom);
+  if (!walk || walk.status === "abandoned") {
+    return <Screen className="justify-center">
+      <h1 className="editorial-heading step-heading">This pause is no longer available.</h1>
+      <PrimaryButton className="mt-6" onClick={() => router.replace("/")}>Return home</PrimaryButton>
+    </Screen>;
   }
-
-  const finish = (goReflect: boolean) => {
-    if (!stateAfter) return;
-    completeWalkCheckIn(walk.id, {
-      stateAfter,
-      usefulPause,
-      note: walk.note,
-    });
-    if (goReflect) {
-      router.push(`/reflection?id=${walk.id}`);
-    } else {
-      router.push("/");
-    }
+  const next = (skip: boolean) => {
+    if (!skip) completeWalkCheckIn(walk.id, { stateAfter, choiceRoom });
+    else if (walk.status === "active") endActiveWalkForCheckIn(walk.id);
+    router.replace(`/choice#id=${encodeURIComponent(walk.id)}`);
   };
 
-  const showSecondStep = Boolean(stateAfter);
-
-  return (
-    <>
-      <ScreenHeader backHref="/" trailing={<span className="w-11" />} />
-      <Screen>
-        <h1 className="text-[1.9rem] font-bold tracking-tight">
-          How are you now?
-        </h1>
-        {!showSecondStep ? (
-          <>
-            <p className="mt-3 text-[15px] text-[var(--color-text-secondary)]">
-              Choose the option that fits best right now.
-            </p>
-            <div className="mt-6">
-              <OutcomeSelector value={stateAfter} onChange={setStateAfter} />
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="mt-4">
-              <OutcomeSelector value={stateAfter} onChange={setStateAfter} />
-            </div>
-
-            <h2 className="mt-8 text-lg font-semibold">
-              Did the walk create a useful pause?
-            </h2>
-            <div className="mt-3">
-              <UsefulPauseSelector
-                value={usefulPause}
-                onChange={setUsefulPause}
-              />
-            </div>
-            <div className="mt-2">
-              <TextLink onClick={() => setUsefulPause(undefined)}>
-                Skip
-              </TextLink>
-            </div>
-
-            <div className="mt-10 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
-              <p className="text-lg font-semibold">
-                You walked before deciding.
-              </p>
-            </div>
-
-            <div className="mt-6 flex flex-col gap-2">
-              <PrimaryButton onClick={() => finish(false)}>Finish</PrimaryButton>
-              <SecondaryButton onClick={() => finish(true)}>
-                Add a note
-              </SecondaryButton>
-            </div>
-          </>
-        )}
-      </Screen>
-    </>
-  );
+  return <>
+    <ScreenHeader onClose={() => next(true)} trailing={<span className="w-11" aria-hidden />} />
+    <Screen className="checkin justify-evenly">
+      <div className="pt-3">
+        <p className="step-kicker">Optional check-in</p>
+        <h1 className="editorial-heading step-heading mt-4">{question}</h1>
+        <p className="step-copy mt-3">It’s okay if you feel exactly the same.</p>
+      </div>
+      <div className="py-6">
+        <Rating name="choice" label={question} value={choiceRoom} onChange={setChoiceRoom} labels={USEFUL_PAUSE_LABELS} />
+        <details className="mt-3">
+          <summary className="min-h-12 py-3 text-[var(--color-primary)] font-medium">How do you feel now?</summary>
+          <Rating name="feeling" label="How do you feel now?" value={stateAfter} onChange={setStateAfter} labels={STATE_AFTER_LABELS} />
+        </details>
+      </div>
+      <div className="flex flex-col items-center gap-1">
+        <PrimaryButton className="min-h-14" onClick={() => next(false)}>Continue</PrimaryButton>
+        <TextLink onClick={() => next(true)}>Skip check-in</TextLink>
+      </div>
+    </Screen>
+  </>;
 }

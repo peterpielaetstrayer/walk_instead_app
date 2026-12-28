@@ -1,12 +1,23 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import localFont from "next/font/local";
 import { AppShell } from "@/components/AppShell";
+import { ServiceWorkerRegistration } from "@/components/ServiceWorkerRegistration";
 import { Providers } from "@/components/Providers";
 import "./globals.css";
 
-const inter = Inter({
-  subsets: ["latin"],
+const inter = localFont({
+  src: "./fonts/inter.woff2",
+  weight: "100 900",
   variable: "--font-inter",
+  display: "swap",
+});
+
+const fraunces = localFont({
+  src: [
+    { path: "./fonts/fraunces.woff2", weight: "100 900", style: "normal" },
+    { path: "./fonts/fraunces-italic.woff2", weight: "100 900", style: "italic" },
+  ],
+  variable: "--font-fraunces",
   display: "swap",
 });
 
@@ -31,7 +42,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#315BFF",
+  themeColor: "#faf8f1",
+  interactiveWidget: "resizes-content",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -43,8 +55,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${inter.variable} h-full`}>
+    <html lang="en" className={`${inter.variable} ${fraunces.variable} h-full`}>
       <body className="min-h-full font-sans antialiased">
+        <ServiceWorkerRegistration />
         <Providers>
           <AppShell>{children}</AppShell>
         </Providers>

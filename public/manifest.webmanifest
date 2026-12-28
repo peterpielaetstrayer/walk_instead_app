@@ -1,12 +1,11 @@
 {
   "name": "Walk Instead",
   "short_name": "Walk Instead",
-  "description": "Walk first. Decide afterward.",
+  "description": "Take a short walk or pause in place. Choose what comes next.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#F7F6F2",
-  "theme_color": "#315BFF",
-  "orientation": "portrait-primary",
+  "background_color": "#faf8f1",
+  "theme_color": "#faf8f1",
   "icons": [
     {
       "src": "/icons/icon.svg",
@@ -32,5 +31,8 @@
       "type": "image/png",
       "purpose": "maskable"
     }
-  ]
+  ],
+  "id": "/",
+  "scope": "/",
+  "lang": "en"
 }
