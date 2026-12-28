@@ -19,8 +19,10 @@ const question = "Did this pause give you more room to choose?";
 
 function CheckInContent() {
   const { activeWalk } = useWalkStore();
-  const id = useSessionId() ?? activeWalk?.id;
-  return <CheckInForm key={id} id={id} />;
+  const id = useSessionId();
+  if (id === undefined) return <h1 className="sr-only">Optional check-in</h1>;
+  const walkId = id ?? activeWalk?.id;
+  return <CheckInForm key={walkId} id={walkId} />;
 }
 
 function CheckInForm({ id }: { id?: string }) {

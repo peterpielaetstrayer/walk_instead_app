@@ -17,9 +17,10 @@ export default function ChoicePage() {
 
 function ChoiceContent() {
   const router = useRouter();
-  const sessionId = useSessionId();
+  const id = useSessionId();
   const { getWalk, startWalk, activeWalk } = useWalkStore();
-  const walk = getWalk(sessionId ?? "");
+  if (id === undefined) return <h1 className="sr-only">What feels right now?</h1>;
+  const walk = getWalk(id ?? "");
   const home = () => router.replace("/");
   if (!walk || walk.status !== "completed") {
     return <Screen className="justify-center">

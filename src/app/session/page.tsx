@@ -7,8 +7,9 @@ import { WalkDetailContent } from "@/components/SessionDetail";
 import { useSessionId } from "@/lib/useSessionId";
 
 function Session() {
-  const id = useSessionId() ?? "";
-  return <WalkDetailContent key={id} id={id} />;
+  const id = useSessionId();
+  if (id === undefined) return <h1 className="sr-only">Session details</h1>;
+  return <WalkDetailContent key={id} id={id ?? ""} />;
 }
 
 export default function SessionPage() {

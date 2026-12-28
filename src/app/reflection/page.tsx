@@ -14,8 +14,9 @@ export default function ReflectionPage() {
 }
 
 function ReflectionContent() {
-  const id = useSessionId() ?? "";
-  return <ReflectionEditor key={id} id={id} />;
+  const id = useSessionId();
+  if (id === undefined) return <h1 className="sr-only">Keep a thought</h1>;
+  return <ReflectionEditor key={id} id={id ?? ""} />;
 }
 
 // Navigating between saved links must never move a draft to another record.
